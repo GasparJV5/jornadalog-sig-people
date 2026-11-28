@@ -1,205 +1,274 @@
-# JornadaLog SIG 4.1 People
+# JornadaLog SIG 4.1 People — Release 4.1 Enterprise
 
-Módulo de RH, Jornada e Escalonamento da plataforma JornadaLog SIG 4.1.
+**Módulo de Gestão de Pessoas, Jornada, Escalas e Alocação Logística**  
+*Squad 05 — Workshop Integrado de Engenharia de Software*
 
-Este projeto evolui o JornadaLog SIG 3.2, reunindo funcionalidades de gestão de profissionais, certificações, disponibilidade, turnos, escalas e alocação.
+---
 
-## 1. Funcionalidades do MVP
+## 1. Identificação do Projeto e Atribuições do Trio (Squad 05)
 
-- Interface gerencial com menu lateral e navegação por perfil.
-- Dashboard com indicadores operacionais.
-- Cadastro e listagem de profissionais.
-- Gestão de certificações e disponibilidades.
-- Gestão de turnos e escalas.
-- Validação de disponibilidade, certificação e descanso.
-- Validação e confirmação de alocações.
-- Registro de eventos Outbox, incluindo `MotoristaEscalado`.
-- Endpoints iniciais para as funcionalidades do módulo.
+Este repositório consolida o módulo **SIG-Log People**, componente corporativo responsável pela gestão unificada de profissionais, qualificações, turnos operacionais, conformidade legal de descansos (CLT Art. 66/67) e emissão de eventos assíncronos no padrão **Transactional Outbox**.
 
-## 2. Tecnologias
+| Integrante | Papel no Projeto | Principais Entregas e Responsabilidades |
+| :--- | :--- | :--- |
+| **João** | **Frontend & Engenharia de Documentação** | Interface web desacoplada (`static/`), formulários com validação defensiva (máscara de CPF, CNH limpa), integração com endpoints reais na **porta 5005**, motor visual de descanso CLT, simulador de alocação e consolidação do `README.md`. |
+| **Brenner** | **Banco de Dados, Docker & Infraestrutura** | Modelagem relacional PostgreSQL 18, migrations versionadas (000 a 003), seeds de dados, orquestração via Docker Compose, mensageria RabbitMQ 4, telemetria (Prometheus, Grafana, Jaeger, OTel Collector) e persistência SQL. |
+| **Aughusto** | **Domínio, API REST & Testes Automatizados** | Arquitetura em camadas (DDD), implementação dos casos de uso `UC01` a `UC10`, especificação `openapi.yaml`, motor de regras de alocação, suite de 105 testes automatizados (unitários, integração e contrato) e evento `MotoristaEscalado`. |
 
-### Aplicação
-- Python
-- Flask
-- SQLite no MVP inicial
-- PostgreSQL para a infraestrutura de banco de dados
-- OpenAPI
-- Pytest
+---
 
-### Banco de dados e infraestrutura
-- PostgreSQL 18
-- Docker e Docker Compose
-- RabbitMQ 4
-- Prometheus
-- Grafana
-- PostgreSQL Exporter
-- OpenTelemetry Collector
-- Jaeger
-- Python e Psycopg 3
+## 2. Arquitetura do Sistema e Pilha Tecnológica
 
-## 3. Banco de dados
+O backend adota os princípios de **Domain-Driven Design (DDD)** estruturado em quatro camadas estritamente desacopladas:
 
-A infraestrutura de banco de dados utiliza PostgreSQL e possui migrations SQL versionadas.
+```
+src/
+├── domain/            # Entidades puras, regras de negócio invariantes e eventos
+├── application/       # Casos de uso (UC01–UC10), portas e contratos de repositório
+├── infrastructure/    # Persistência (PostgreSQL / Memória) e publicadores de eventos (Outbox / RabbitMQ)
+└── api/               # Controladores Flask, serializadores e tratamento uniforme de erros
+```
 
-As tabelas implementadas são:
+### Tecnologias Utilizadas:
+* **Linguagem & Framework:** Python 3.12+, Flask 3.x, Psycopg 3.
+* **Persistência & Mensageria:** PostgreSQL 18, RabbitMQ 4 (Management & AMQP).
+* **Observabilidade:** Prometheus, Grafana, OpenTelemetry Collector, Jaeger Tracing.
+* **Frontend:** Vanilla JavaScript (ES6+ modular e desacoplado), HTML5 semântico, CSS3 corporativo (Design System SIG-Log).
+* **Testes & Governança:** Pytest, Unittest, validação estrita contra `openapi.yaml`.
 
-- `funcionarios`
-- `cargos`
-- `certificacoes`
-- `funcionario_certificacoes`
-- `turnos`
-- `disponibilidades`
-- `escalas`
-- `registros_jornada`
-- `alocacoes`
-- `veiculos`
-- `descansos`
-- `outbox_eventos`
-- `controle_migrations`
+---
 
-A estrutura contempla o controle de migrations e o registro de eventos Outbox.
+## 3. Estrutura de Diretórios
 
-## 4. Migrations e Seeds
+```
+.
+├── database/                    # Migrations e scripts SQL do banco de dados
+│   ├── migrations/              # Scripts 000 a 003 (estrutura, descansos e alocações)
+│   └── scripts/                 # Executores de migrations e seeds em Python
+├── monitoring/                  # Configurações de observabilidade (Prometheus, Grafana, OTel)
+├── siglog-people-backend_BD/    # Código-fonte oficial do backend consolidado (DDD)
+│   ├── src/                     # Camadas domain, application, infrastructure, api
+│   ├── tests/                   # 105 testes (unitários, integração e contrato OpenAPI)
+│   └── openapi.yaml             # Contrato definitivo OpenAPI 3.0
+├── static/                      # Interface Web Corporativa do Frontend (João)
+│   ├── css/app.css              # Estilos visuais e componentes corporativos
+│   ├── js/api.js                # Camada desacoplada de comunicação HTTP (Porta 5005)
+│   ├── js/app.js                # Controladores de UI, máscaras e validação defensiva
+│   └── index.html               # Aplicação SPA executiva com navegação por perfil
+├── docker-compose.yml           # Orquestração dos serviços de infraestrutura
+├── .env.example                 # Modelo de variáveis de ambiente
+└── README.md                    # Documentação consolidada da entrega
+```
 
-Scripts disponíveis:
+---
 
-- `database/scripts/executar_migrations.py`
-- `database/scripts/executar_seeds.py`
+## 4. Instruções Passo a Passo de Instalação e Execução
 
-As migrations criam e atualizam a estrutura do banco. Os seeds inserem os dados iniciais necessários para o ambiente.
+### 4.1. Pré-requisitos
+* **Python 3.12+** instalado.
+* **Git** instalado.
+* **Docker Desktop** (necessário para persistência PostgreSQL e observabilidade).
 
-## 5. Ambiente local
+### 4.2. Preparação do Ambiente Virtual Python
+Abra o terminal (PowerShell no Windows ou Bash no Linux) na raiz do projeto:
 
-### Pré-requisitos
+```powershell
+# Criação do ambiente virtual
+python -m venv .venv
 
-- Docker Desktop
-- Docker Compose
-- Python 3
-- Git
+# Ativação do ambiente virtual
+# No Windows (PowerShell):
+.\.venv\Scripts\Activate.ps1
+# No Linux / macOS:
+source .venv/bin/activate
 
-### Configuração
+# Instalação das dependências oficiais
+pip install -r siglog-people-backend_BD/requirements.txt
+```
 
-Crie o arquivo `.env` a partir do exemplo:
+### 4.3. Configuração de Variáveis de Ambiente
+Copie o arquivo de exemplo e defina suas credenciais:
 
-```bash
+```powershell
+# Windows PowerShell:
+Copy-Item .env.example .env
+
+# Linux / macOS:
 cp .env.example .env
 ```
 
-Configure as variáveis necessárias no arquivo `.env`.
+---
 
-**Importante:** não envie o arquivo `.env` para o Git. Utilize o `.env.example` como referência.
+## 5. Modos de Execução da Aplicação
 
-### Inicialização da infraestrutura
-
-```bash
-docker compose up -d
-```
-
-Verifique os serviços:
-
-```bash
-docker compose ps
-```
-
-Instale as dependências Python:
-
-```bash
-pip install -r requirements.txt
-```
-
-Execute as migrations:
-
-```bash
-python database/scripts/executar_migrations.py
-```
-
-Execute os seeds:
-
-```bash
-python database/scripts/executar_seeds.py
-```
-
-## 6. Serviços disponíveis
-
-| Serviço | Endereço |
-|---|---|
-| PostgreSQL | `localhost:5432` |
-| RabbitMQ | `localhost:5672` |
-| RabbitMQ Management | `http://localhost:15672` |
-| Prometheus | `http://localhost:9090` |
-| Grafana | `http://localhost:3000` |
-| Jaeger | `http://localhost:16686` |
-| OpenTelemetry OTLP gRPC | `localhost:4317` |
-| OpenTelemetry OTLP HTTP | `localhost:4318` |
-
-O PostgreSQL Exporter e o OpenTelemetry Collector também fazem parte do ambiente Docker.
-
-## 7. Monitoramento e observabilidade
-
-A infraestrutura possui:
-
-- Prometheus configurado para coletar métricas do PostgreSQL, RabbitMQ, OpenTelemetry Collector e do próprio Prometheus.
-- Grafana configurado com fontes de dados Prometheus e Jaeger.
-- Dashboard de monitoramento da infraestrutura.
-- PostgreSQL Exporter para exposição de métricas do banco.
-- OpenTelemetry Collector preparado para receber telemetria via OTLP.
-- Jaeger configurado para visualização de traces distribuídos.
-
-**Observação:** a infraestrutura de observabilidade está configurada. A geração de traces e métricas da aplicação depende da instrumentação e integração do backend.
-
-## 8. Executar o MVP no Windows
-
-Para executar a aplicação inicial:
-
-1. Instale Python 3.12.
-2. Prepare o ambiente virtual.
-3. Instale as dependências.
-4. Configure o arquivo `.env`.
-5. Execute a aplicação conforme as instruções do projeto.
-
-Execução manual:
+### MODO A: Execução em Memória (Rápida / Demonstração sem Docker)
+Ideal para avaliação rápida das regras de negócio, interface web e contrato da API:
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-copy .env.example .env
-python app.py
+# A partir da pasta do backend consolidado:
+cd siglog-people-backend_BD
+python -m src.api.app
 ```
 
-A aplicação inicial utiliza o endereço:
+* O servidor Flask iniciará em: **`http://localhost:5005`**
+* Teste de saúde da API: **`http://localhost:5005/health`**
 
-`http://localhost:5000`
+---
 
-A execução da aplicação MVP e a inicialização da infraestrutura PostgreSQL são procedimentos distintos até a integração do backend com o novo banco.
+### MODO B: Execução Completa com Persistência em Banco PostgreSQL + Docker
 
-## 9. Testes
+#### 1. Inicializar os Containers de Infraestrutura:
+```powershell
+docker compose up -d
+```
+Verifique se os containers estão operacionais com `docker compose ps`.
 
-Para executar os testes disponíveis:
-
-```bash
-pytest -v
+#### 2. Executar as Migrations do Banco de Dados:
+Aplica o versionamento estrutural das tabelas (000 a 003):
+```powershell
+python siglog-people-backend_BD/database/scripts/executar_migrations.py
 ```
 
-## 10. Endpoints iniciais do MVP
+#### 3. Executar os Seeds Iniciais:
+Popula cargos obrigatórios (`Motorista`, `Operador`), certificações (`CNH`, `MOPP`) e turnos operacionais:
+```powershell
+python siglog-people-backend_BD/database/scripts/executar_seeds.py
+```
 
-- `GET /health`
-- `GET /api/dashboard`
-- `GET|POST /api/employees`
-- `POST /api/certifications`
-- `POST /api/availabilities`
-- `POST /api/shifts`
-- `GET|POST /api/schedules`
-- `POST /api/allocations/validate`
-- `POST /api/allocations`
-- `GET /api/conflicts`
+#### 4. Iniciar o Backend Flask apontando para o PostgreSQL:
+* **No Windows (PowerShell):**
+  ```powershell
+  cd siglog-people-backend_BD
+  $env:PERSISTENCE="postgres"; python -m src.api.app
+  ```
+* **No Linux / macOS:**
+  ```bash
+  cd siglog-people-backend_BD
+  PERSISTENCE=postgres python3 -m src.api.app
+  ```
 
-## 11. Documentação complementar
+---
+
+## 6. Acesso e Utilização da Interface Frontend (`static/`)
+
+Com o backend Flask em execução na porta `5005`, o frontend integrado é servido diretamente na rota raiz:
+
+1. **Acesso Direto Integrado (Recomendado):**
+   Acesse diretamente no seu navegador: **`http://localhost:5005`**
+   * O servidor Flask entrega o `index.html` da pasta `static/` e seus recursos de estilo e scripts (`css/app.css`, `js/api.js`, `js/app.js`) com cabeçalhos de CORS (`Access-Control-Allow-Origin: *`) configurados.
+
+2. **Abertura Local Alternativa:**
+   * Caso prefira um servidor de desenvolvimento desacoplado: `python -m http.server 3000 --directory static` (acesso em `http://localhost:3000`).
+   * Ou abertura direta do arquivo `static/index.html` no seu navegador.
+
+### Credenciais e Perfis de Acesso Homologados:
+* **E-mail:** `operador.rh@siglog.corp` | **Senha:** *(qualquer senha de domínio)*
+* **Perfis disponíveis:**
+  * `Operador de RH` (Gestão de quadro e descansos)
+  * `Gestor de Tráfego` (Escalas e alocações)
+  * `Auditor de Compliance` (Auditoria de conflitos)
+
+---
+
+## 7. Mapeamento de Portas e Serviços Disponíveis
+
+| Serviço | Endereço / URL | Finalidade |
+| :--- | :--- | :--- |
+| **Flask API (SIG-Log People)** | `http://localhost:5005` | Endpoints REST oficiais do domínio e contrato OpenAPI |
+| **PostgreSQL 18** | `localhost:5432` | Banco relacional corporativo (`RH_Jornada`) |
+| **RabbitMQ Management** | `http://localhost:15672` | Painel web de filas, exchanges e eventos de mensageria |
+| **RabbitMQ Protocolo AMQP** | `localhost:5672` | Barramento de mensageria para o padrão Outbox |
+| **Prometheus** | `http://localhost:9090` | Coleta e consulta de métricas de telemetria |
+| **Grafana** | `http://localhost:3000` | Dashboards operacionais e visualização integrada |
+| **Jaeger Tracing** | `http://localhost:16686` | Rastreabilidade distribuída e tracing de requisições |
+| **OpenTelemetry Collector** | `localhost:4317` / `4318` | Receptor central de telemetria OTLP (gRPC / HTTP) |
+
+---
+
+## 8. Contrato Oficial da API (OpenAPI 3.0 / Porta 5005)
+
+Todos os endpoints operam com requisições e respostas no padrão JSON e tratam erros pelo envelope padronizado `{"error": {"code": "...", "message": "..."}}`.
+
+| Método | Endpoint | Caso de Uso | Descrição do Contrato |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/health` | Geral | Verificação de integridade e prontidão da API |
+| `GET` | `/drivers` | `UC01` | Consulta e listagem do quadro unificado de profissionais |
+| `POST` | `/drivers` | `UC01` | Cadastro de profissional (`nome`, `cpf`, `tipo`, `cnh_categoria`) |
+| `GET` | `/drivers/{id}` | `UC01` | Detalhes cadastrais de um profissional específico |
+| `POST` | `/drivers/{id}/certifications` | `UC02` | Registro de certificação operacional (`tipo`, `validade`, `emitida_em`) |
+| `GET` | `/drivers/{id}/availability` | `UC03` | Consulta das janelas de disponibilidade do colaborador |
+| `POST` | `/drivers/{id}/availability` | `UC03` | Cadastro de janela de disponibilidade ou folga programada |
+| `POST` | `/vehicles` | Apoio | Registro de veículo de frota com exigências de habilitação |
+| `POST` | `/shifts` | `UC04` | Criação de turno operacional com intervalo regulamentar |
+| `POST` | `/schedules` | `UC05` | Planejamento de grade de escala por data e turno |
+| `GET` | `/schedules/{id}` | `UC10` | Consulta de escala com turno associado e alocações vinculadas |
+| `GET` | `/schedules/{id}/conflicts` | `UC09` | Detecção automatizada de conflitos de horário na escala |
+| `POST` | `/allocations/validate` | `UC06/07/09` | Validação prévia de motorista, veículo e escala contra as regras de negócio |
+| `POST` | `/allocations` | `UC08` | Homologação da escala e publicação do evento **`MotoristaEscalado`** |
+| `POST` | `/rest-periods/validate` | `UC07` | Validação de descanso regulamentar interjornada (Art. 66/67 CLT) |
+| `POST` | `/rest-periods` | `UC07` | Registro de período de descanso de motorista |
+| `POST` | `/journeys/validate` | `UC06` | Validação de limite diário de horas contínuas de condução |
+| `POST` | `/journeys/start` | Apoio | Abertura de jornada de trabalho em tempo real |
+| `POST` | `/journeys/{id}/finish` | Apoio | Encerramento de jornada e cômputo de horas trabalhadas |
+
+---
+
+## 9. Regras de Negócio e Invariantes Legais Implementadas
+
+1. **Interjornada Mínima Obrigatória (Art. 66 da CLT):**
+   * O motorista deve obrigatoriamente usufruir de no mínimo **11 horas consecutivas** de descanso entre duas jornadas de trabalho.
+   * O motor de regras rejeita qualquer escala ou alocação que viole esse intervalo com o código `DESCANSO_INSUFICIENTE`.
+2. **Descanso Semanal Remunerado (Art. 67 da CLT):**
+   * Prevenção de jornadas consecutivas sem descanso periódico.
+3. **Compatibilidade de Categoria de CNH:**
+   * O motorista deve possuir categoria de CNH compatível com a exigida pelo veículo alocado (`A`, `B`, `C`, `D`, `E`). Se incompatível, emite `CNH_INCOMPATIVEL`.
+4. **Vigência de Certificações Operacionais:**
+   * Certificações obrigatórias (ex.: MOPP para produtos perigosos) são validadas na data da alocação. Caso vencidas, geram o bloqueio `CERTIFICACAO_VENCIDA`.
+5. **Prevenção de Dupla Alocação / Sobreposição:**
+   * Nem o motorista nem o veículo podem estar vinculados a viagens ou jornadas simultâneas (`CONFLITO_MOTORISTA` e `CONFLITO_VEICULO`).
+6. **Padrão Transactional Outbox:**
+   * Toda alocação confirmada com sucesso gera atomicamente na tabela `outbox_eventos` o evento de domínio **`MotoristaEscalado`**, garantindo entrega garantida ao barramento RabbitMQ mesmo em caso de falha de rede temporária.
+
+---
+
+## 10. Execução dos Testes Automatizados
+
+A suíte de testes cobre regras de negócio de domínio, casos de uso, repositórios e conformidade com a especificação OpenAPI:
+
+```powershell
+# Execução da suíte completa de 105 testes:
+python -m unittest discover -s siglog-people-backend_BD/tests -t siglog-people-backend_BD
+```
+
+Todos os 105 testes devem passar com resultado `OK`.
+
+---
+
+## 11. Roteiro de Aceite e Demonstração do MVP (5 Áreas Críticas)
+
+Ao executar o sistema, valide o fluxo de ponta a ponta na interface:
+
+1. **Painel Executivo (Dashboard & KPIs):**
+   * Observe os contadores em tempo real carregados a partir do banco e a indicação de `● Cluster Online (Porta 5005)`.
+2. **Simulador de Descanso (Art. 66 CLT):**
+   * No Dashboard, mantenha o ID do motorista preenchido e clique em **"Auditar Descanso Regulamentar"**.
+   * Teste com intervalo de 11h (retorna conformidade verde) e altere para menos de 11h (retorna bloqueio preventivo vermelho com código `DESCANSO_INSUFICIENTE`).
+3. **Quadro de Pessoas (Gestão de Profissionais):**
+   * Clique em **"+ Cadastrar Profissional"**.
+   * Insira Nome, CPF com máscara válida (ex.: `529.982.247-25`), selecione `Motorista` e CNH `E`.
+   * Confirme e veja o novo registro persistido na tabela com status operacional e CNH.
+4. **Central de Alocação & Escalas:**
+   * Navegue para a aba **"Alocações & Escalas"**.
+   * Preencha ID do Motorista (`1`), ID do Veículo (`1`) e ID da Escala (`1`).
+   * Clique em **"Confirmar e Registrar Alocação (Outbox)"** e verifique o toast de sucesso confirmando a geração do evento `MotoristaEscalado`.
+5. **Auditoria de Conflitos (UC09):**
+   * Acesse a aba **"Auditoria de Conflitos"**.
+   * Consulte a Escala `#1` para auditar conformidade de invariantes e descansos da operação.
+
+---
+
+## 12. Documentação Complementar & Trabalho em Equipe
 
 - [Atribuições e GitFlow](docs/ATRIBUICOES_E_GITFLOW.md)
 - [Ambiente Local](docs/infra/AMBIENTE_LOCAL.md)
 - [Diagrama Entidade-Relacionamento](docs/infra/DER.md)
-
-## 12. Trabalho em equipe
-
-Antes de realizar alterações no projeto, consulte `docs/ATRIBUICOES_E_GITFLOW.md` para conhecer as responsabilidades e o fluxo de trabalho da equipe.

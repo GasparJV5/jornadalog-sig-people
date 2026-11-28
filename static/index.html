@@ -127,9 +127,9 @@
 
       <div class="nav-section-title">SISTEMA & GOVERNANÇA</div>
       <nav class="nav-menu">
-        <button type="button" class="nav-item" onclick="window.open('http://localhost:5000/api/dashboard', '_blank')">
+        <button type="button" class="nav-item" onclick="window.open('http://localhost:5005/health', '_blank')">
           <span class="nav-icon">🔗</span>
-          <span class="nav-text">Endpoint API (/dashboard)</span>
+          <span class="nav-text">Endpoint API (/health)</span>
         </button>
       </nav>
 
@@ -163,7 +163,7 @@
         <div class="top-bar-right">
           <div class="system-indicator">
             <span class="pulse-dot online" id="statusDot"></span>
-            <span class="status-label" id="statusLabel">Conectando à API...</span>
+            <span class="status-label" id="statusLabel">Conectando ao Cluster Flask (Porta 5005)...</span>
           </div>
           <button type="button" class="btn btn-sm btn-ghost" id="btnSync">
             <span>🔄 Sincronizar</span>
@@ -229,12 +229,12 @@
           </div>
         </div>
 
-        <!-- Validador de Invariantes em Tempo Real -->
+        <!-- Validador de Invariantes em Tempo Real (Descanso CLT) -->
         <div class="content-card mt-6">
           <div class="content-card-header">
             <div>
-              <h3>Simulador de Elegibilidade de Alocação</h3>
-              <p>Validação prévia das regras de negócio (Art. 66/67 CLT: 11h de descanso + certificação CNH).</p>
+              <h3>Simulador de Intervalo de Descanso (Art. 66/67 CLT)</h3>
+              <p>Auditoria prévia do intervalo interjornada mínimo regulamentar de 11h consecutivas via <code>/rest-periods/validate</code>.</p>
             </div>
             <span class="tag-audit">Heurística: Prevenção de Erros</span>
           </div>
@@ -242,10 +242,10 @@
             <form id="formValidateRule" class="grid-form-inline">
               <div class="input-block">
                 <label>ID do Motorista</label>
-                <input type="number" id="valDriverId" placeholder="Ex: 1" required>
+                <input type="number" id="valDriverId" placeholder="Ex: 1" value="1" required>
               </div>
               <div class="input-block">
-                <label>Início da Jornada Pretendida</label>
+                <label>Início do Descanso</label>
                 <input type="datetime-local" id="valStart" required>
               </div>
               <div class="input-block">
@@ -253,7 +253,7 @@
                 <input type="datetime-local" id="valEnd" required>
               </div>
               <div class="input-block action-cell">
-                <button type="submit" class="btn btn-primary">Auditar Elegibilidade</button>
+                <button type="submit" class="btn btn-primary">Auditar Descanso Regulamentar</button>
               </div>
             </form>
             <div id="validationResult" class="audit-response hidden mt-4"></div>
@@ -266,7 +266,7 @@
         <div class="section-title-wrap flex-between">
           <div>
             <h2>Quadro de Colaboradores e Especialidades</h2>
-            <p>Base unificada de motoristas, qualificações e controle de descansos interjornada.</p>
+            <p>Base unificada de motoristas e operadores, qualificações CNH e controle de descansos interjornada.</p>
           </div>
           <button type="button" class="btn btn-primary" id="btnOpenEmployeeModal">
             <span>+ Cadastrar Profissional</span>
@@ -278,16 +278,18 @@
             <table class="corp-table">
               <thead>
                 <tr>
-                  <th>Identificador</th>
+                  <th>ID</th>
                   <th>Colaborador</th>
-                  <th>Função / Ocupação</th>
-                  <th>Habilitação (CNH)</th>
+                  <th>CPF</th>
+                  <th>Função</th>
+                  <th>CNH</th>
+                  <th>Certificações</th>
                   <th>Status Operacional</th>
                   <th>Ações</th>
                 </tr>
               </thead>
               <tbody id="employeeTableBody">
-                <tr><td colspan="6" class="text-center">Carregando dados corporativos...</td></tr>
+                <tr><td colspan="8" class="text-center">Carregando dados corporativos...</td></tr>
               </tbody>
             </table>
           </div>
@@ -306,27 +308,38 @@
         <div class="content-card max-w-3xl">
           <div class="content-card-header">
             <h3>Nova Ordem de Alocação</h3>
+            <span class="tag-audit">Evento: MotoristaEscalado</span>
           </div>
           <div class="content-card-body">
             <form id="formAllocation" class="form-vertical">
               <div class="form-row-2">
                 <div class="form-group">
-                  <label>ID do Profissional</label>
-                  <input type="number" id="allocDriverId" placeholder="Ex: 1" required>
+                  <label for="allocDriverId">ID do Profissional / Motorista *</label>
+                  <input type="number" id="allocDriverId" placeholder="Ex: 1" value="1" required>
                 </div>
                 <div class="form-group">
-                  <label>Código da Escala / Turno</label>
-                  <input type="text" id="allocShiftId" placeholder="Ex: TURNO-NOTURNO-02" required>
+                  <label for="allocVehicleId">ID do Veículo (Placa/Ficha) *</label>
+                  <input type="number" id="allocVehicleId" placeholder="Ex: 1" value="1" required>
                 </div>
               </div>
               <div class="form-row-2">
                 <div class="form-group">
-                  <label>Início da Escala</label>
-                  <input type="datetime-local" id="allocStart" required>
+                  <label for="allocScheduleId">ID da Escala Operacional *</label>
+                  <input type="number" id="allocScheduleId" placeholder="Ex: 1" value="1" required>
                 </div>
                 <div class="form-group">
-                  <label>Previsão de Término</label>
-                  <input type="datetime-local" id="allocEnd" required>
+                  <label for="allocViagemId">ID da Viagem / Carga (Opcional)</label>
+                  <input type="text" id="allocViagemId" placeholder="Ex: VG-2026-089">
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="allocStart">Início da Alocação (Opcional - Padrão do Turno)</label>
+                  <input type="datetime-local" id="allocStart">
+                </div>
+                <div class="form-group">
+                  <label for="allocEnd">Previsão de Término (Opcional)</label>
+                  <input type="datetime-local" id="allocEnd">
                 </div>
               </div>
               <div class="mt-4 form-actions">
@@ -344,11 +357,23 @@
         <div class="section-title-wrap">
           <div>
             <h2>Auditoria de Invariantes e Conflitos</h2>
-            <p>Monitoramento contínuo de descansos violados e escalas sobrepostas.</p>
+            <p>Monitoramento contínuo de descansos violados, sobreposições e conformidade de escalas (UC09).</p>
           </div>
         </div>
 
         <div class="content-card">
+          <div class="content-card-header">
+            <h3>Auditar Conflitos de Escala</h3>
+            <form id="formSearchConflicts" class="grid-form-inline" style="margin: 0;">
+              <div class="input-block">
+                <label for="conflictScheduleId">ID da Escala</label>
+                <input type="number" id="conflictScheduleId" placeholder="Ex: 1" value="1" style="min-width: 120px;" required>
+              </div>
+              <div class="input-block action-cell">
+                <button type="submit" class="btn btn-primary btn-sm">Consultar Conflitos</button>
+              </div>
+            </form>
+          </div>
           <div class="content-card-body">
             <div id="conflictsList" class="conflict-feed">
               <div class="empty-audit-state">
@@ -376,24 +401,35 @@
 
       <form id="formNewEmployee" class="modal-body">
         <div class="form-group">
-          <label>Nome Completo do Colaborador</label>
+          <label for="empName">Nome Completo do Colaborador *</label>
           <input type="text" id="empName" placeholder="Ex: Carlos Eduardo de Miranda" required>
         </div>
 
         <div class="form-row-2">
           <div class="form-group">
-            <label>Função Operacional</label>
-            <select id="empRole" required>
-              <option value="Motorista Carreteiro">Motorista Carreteiro</option>
-              <option value="Motorista Urbano">Motorista Urbano (VUC)</option>
-              <option value="Operador de Pátio">Operador de Logística/Pátio</option>
-            </select>
+            <label for="empCpf">CPF do Colaborador * (Obrigatório / Validado)</label>
+            <input type="text" id="empCpf" placeholder="Ex: 529.982.247-25" maxlength="14" required>
+            <small class="field-hint">Formato com dígitos válidos aceitos pela regra de negócio.</small>
           </div>
 
           <div class="form-group">
-            <label>Categoria CNH</label>
-            <input type="text" id="empCnh" placeholder="Ex: Categoria E" value="Categoria E" required>
+            <label for="empRole">Tipo de Profissional *</label>
+            <select id="empRole" required>
+              <option value="MOTORISTA">Motorista Operacional</option>
+              <option value="OPERADOR">Operador de Logística / Pátio</option>
+            </select>
           </div>
+        </div>
+
+        <div class="form-group" id="groupEmpCnh">
+          <label for="empCnh">Categoria CNH (Obrigatória para Motorista) *</label>
+          <select id="empCnh" required>
+            <option value="E">Categoria E (Veículo Articulado / Carreta)</option>
+            <option value="D">Categoria D (Transporte Coletivo / Rodoviário)</option>
+            <option value="C">Categoria C (Carga Pesada / Toco / Truck)</option>
+            <option value="B">Categoria B (Veículo Leve / Utilitário)</option>
+            <option value="A">Categoria A (Motocicleta)</option>
+          </select>
         </div>
 
         <div class="modal-footer">

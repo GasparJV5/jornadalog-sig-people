@@ -58,7 +58,7 @@ class RotasTest(unittest.TestCase):
         app = create_app(novo_container())
         flask_ops = set()
         for rule in app.url_map.iter_rules():
-            if rule.endpoint == "static":
+            if rule.endpoint in ("static", "home", "index", "assets"):
                 continue
             caminho = re.sub(r"<(?:[^:>]+:)?([^>]+)>", r"{\1}", rule.rule)
             for m in rule.methods & {"GET", "POST", "PUT", "PATCH", "DELETE"}:

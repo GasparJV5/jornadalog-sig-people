@@ -2,7 +2,7 @@
 import logging
 from typing import Optional
 
-from flask import Flask, g, jsonify, request
+from flask import Flask, g, jsonify, request, send_from_directory
 
 from src.api import serializers as s
 from src.api.parsing import parse_date, parse_dt, parse_time, require
@@ -16,10 +16,36 @@ def _err(code: str, message: str, status: int, **extra):
 
 
 def create_app(container: Optional[object] = None) -> Flask:
-    app = Flask(__name__)
+    app = Flask(__name__, static_folder="../../../static", static_url_path="/static")
     c = container or build_container()
     app.config["container"] = c
     body = lambda: request.get_json(silent=True) or {}
+
+    # ------------------------------------------------------------ cors
+    @app.after_request
+    def _cors(response):
+        response.headers["Access-Control-Allow-Origin"] = "*"
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+        return response
+
+    @app.before_request
+    def _preflight():
+        if request.method == "OPTIONS":
+            resp = app.make_default_options_response()
+            resp.headers["Access-Control-Allow-Origin"] = "*"
+            resp.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
+            resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+            return resp
+
+    # ------------------------------------------------------------ interface estática
+    @app.get("/", endpoint="home")
+    def home():
+        return send_from_directory(app.static_folder, "index.html")
+
+    @app.get("/<any(css, js):folder>/<path:filename>", endpoint="assets")
+    def assets(folder, filename):
+        return send_from_directory(f"{app.static_folder}/{folder}", filename)
 
     # ------------------------------------------------------------ erros
     @app.errorhandler(ValidationError)
