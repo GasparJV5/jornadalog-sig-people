@@ -46,7 +46,6 @@ def create_app(container: Optional[object] = None) -> Flask:
     @app.get("/<any(css, js):folder>/<path:filename>", endpoint="assets")
     def assets(folder, filename):
         return send_from_directory(f"{app.static_folder}/{folder}", filename)
-
     # ------------------------------------------------------------ erros
     @app.errorhandler(ValidationError)
     def _val(e): return _err("VALIDATION_ERROR", str(e), 400)

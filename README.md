@@ -264,3 +264,11 @@ Ao executar o sistema, valide o fluxo de ponta a ponta na interface:
 5. **Auditoria de Conflitos (UC09):**
    * Acesse a aba **"Auditoria de Conflitos"**.
    * Consulte a Escala `#1` para auditar conformidade de invariantes e descansos da operação.
+
+---
+
+## 12. Documentação Complementar & Trabalho em Equipe
+
+- [Atribuições e GitFlow](docs/ATRIBUICOES_E_GITFLOW.md)
+- [Ambiente Local](docs/infra/AMBIENTE_LOCAL.md)
+- [Diagrama Entidade-Relacionamento](docs/infra/DER.md)
