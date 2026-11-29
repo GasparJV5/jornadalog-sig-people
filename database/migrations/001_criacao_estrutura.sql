@@ -1,18 +1,11 @@
 
 -- =====================================================
--- PROJETO: RH_JORNADA
--- SGBD: POSTGRESQL 18
--- BANCO: RH_Jornada
+-- JORNADALOG SIG 4.1 PEOPLE
+-- MIGRATION 001 - CRIACAO DA ESTRUTURA INICIAL
+-- SGBD: PostgreSQL 18
 -- =====================================================
 
--- IMPORTANTE:
--- Execute este script dentro do banco RH_Jornada.
--- O banco já deve estar criado e selecionado.
-
--- =====================================================
 -- 1. CARGOS
--- =====================================================
-
 CREATE TABLE cargos (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome VARCHAR(100) NOT NULL UNIQUE,
@@ -20,10 +13,7 @@ CREATE TABLE cargos (
     ativo BOOLEAN NOT NULL DEFAULT TRUE
 );
 
--- =====================================================
 -- 2. FUNCIONARIOS
--- =====================================================
-
 CREATE TABLE funcionarios (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     matricula VARCHAR(30) NOT NULL UNIQUE,
@@ -37,10 +27,7 @@ CREATE TABLE funcionarios (
     criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- =====================================================
--- 3. TIPOS DE CERTIFICACAO
--- =====================================================
-
+-- 3. CERTIFICACOES
 CREATE TABLE certificacoes (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome VARCHAR(120) NOT NULL UNIQUE,
@@ -48,10 +35,7 @@ CREATE TABLE certificacoes (
     obrigatoria BOOLEAN NOT NULL DEFAULT FALSE
 );
 
--- =====================================================
 -- 4. CERTIFICACOES DOS FUNCIONARIOS
--- =====================================================
-
 CREATE TABLE funcionario_certificacoes (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     funcionario_id BIGINT NOT NULL
@@ -70,11 +54,7 @@ CREATE TABLE funcionario_certificacoes (
     )
 );
 
--- =====================================================
 -- 5. DISPONIBILIDADES
--- dia_semana: 0 = domingo, 1 = segunda ... 6 = sabado
--- =====================================================
-
 CREATE TABLE disponibilidades (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     funcionario_id BIGINT NOT NULL
@@ -92,10 +72,7 @@ CREATE TABLE disponibilidades (
     )
 );
 
--- =====================================================
 -- 6. TURNOS
--- =====================================================
-
 CREATE TABLE turnos (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome VARCHAR(80) NOT NULL UNIQUE,
@@ -107,10 +84,7 @@ CREATE TABLE turnos (
     ativo BOOLEAN NOT NULL DEFAULT TRUE
 );
 
--- =====================================================
 -- 7. ESCALAS
--- =====================================================
-
 CREATE TABLE escalas (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     data_escala DATE NOT NULL,
@@ -125,11 +99,7 @@ CREATE TABLE escalas (
     criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- =====================================================
 -- 8. ALOCACOES
--- Relaciona o funcionario a uma escala.
--- =====================================================
-
 CREATE TABLE alocacoes (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     escala_id BIGINT NOT NULL
@@ -151,11 +121,7 @@ CREATE TABLE alocacoes (
     )
 );
 
--- =====================================================
 -- 9. REGISTROS DE JORNADA
--- Registra os horarios efetivamente trabalhados.
--- =====================================================
-
 CREATE TABLE registros_jornada (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     alocacao_id BIGINT NOT NULL
@@ -171,11 +137,7 @@ CREATE TABLE registros_jornada (
     )
 );
 
--- =====================================================
 -- 10. OUTBOX DE EVENTOS
--- Guarda eventos que serao enviados ao RabbitMQ.
--- =====================================================
-
 CREATE TABLE outbox_eventos (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     tipo_evento VARCHAR(120) NOT NULL,
@@ -190,10 +152,7 @@ CREATE TABLE outbox_eventos (
     erro TEXT
 );
 
--- =====================================================
--- INDICES PARA MELHORAR AS CONSULTAS
--- =====================================================
-
+-- INDICES
 CREATE INDEX idx_funcionarios_cargo
     ON funcionarios(cargo_id);
 
@@ -214,25 +173,3 @@ CREATE INDEX idx_jornada_alocacao
 
 CREATE INDEX idx_outbox_pendentes
     ON outbox_eventos(status, criado_em);
-
--- =====================================================
--- DADOS INICIAIS DE EXEMPLO
--- =====================================================
-
-INSERT INTO cargos (nome, descricao) VALUES
-('Motorista', 'Responsavel pela conducao dos veiculos'),
-('Operador', 'Responsavel pelas operacoes logisticas'),
-('Supervisor', 'Responsavel pela supervisao da equipe'),
-('Auxiliar', 'Apoio nas atividades operacionais');
-
-INSERT INTO certificacoes (nome, descricao, obrigatoria) VALUES
-('CNH', 'Carteira Nacional de Habilitacao', TRUE),
-('Curso de Direcao Defensiva', 'Capacitacao em direcao defensiva', FALSE),
-('Operacao de Equipamentos', 'Capacitacao para operacao de equipamentos', FALSE);
-
-INSERT INTO turnos (
-    nome, hora_inicio, hora_fim, intervalo_minutos
-) VALUES
-('Manha', '06:00', '14:00', 60),
-('Tarde', '14:00', '22:00', 60),
-('Noite', '22:00', '06:00', 60);
