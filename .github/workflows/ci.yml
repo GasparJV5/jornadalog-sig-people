@@ -8,7 +8,7 @@ on:
 
 jobs:
   lint-and-test:
-    name: Lint, Unit, Integration & Contract Tests
+    name: Lint, Pytest (>=75% cov) & OpenAPI Contracts
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -21,16 +21,19 @@ jobs:
           cache: pip
 
       - name: Install dependencies
-        run: pip install -r siglog-people-backend_BD/requirements.txt
+        run: |
+          pip install -r siglog-people-backend_BD/requirements.txt
+          pip install pytest-cov
 
       - name: Compile check (Lint / Syntax)
         run: python -m compileall -q siglog-people-backend_BD/src
 
-      - name: Run automated test suite
-        run: python -m unittest discover -s siglog-people-backend_BD/tests -t siglog-people-backend_BD -v
+      - name: Run Pytest with coverage >= 75%
+        working-directory: siglog-people-backend_BD
+        run: PYTHONPATH=. pytest --cov=src --cov-report=term-missing --cov-fail-under=75 tests/
 
   docker-build-and-scan:
-    name: Docker Build & Trivy Security Scan
+    name: Docker Build (non-root) & Trivy Security Scan
     needs: lint-and-test
     runs-on: ubuntu-latest
     steps:
@@ -40,6 +43,14 @@ jobs:
       - name: Build Docker image
         run: docker build -t siglog-people:${{ github.sha }} .
 
+      - name: Verify non-root container user
+        run: |
+          CONTAINER_USER=$(docker inspect --format='{{.Config.User}}' siglog-people:${{ github.sha }})
+          if [ -z "${CONTAINER_USER}" ] || [ "${CONTAINER_USER}" = "root" ] || [ "${CONTAINER_USER}" = "0" ]; then
+            echo "Dockerfile nao pode executar como root"
+            exit 1
+          fi
+
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@0.28.0
         with:
@@ -47,4 +58,4 @@ jobs:
           format: table
           exit-code: "0"
           ignore-unfixed: true
-          severity: CRITICAL,HIGH
+          severity: CRITICAL

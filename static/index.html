@@ -123,6 +123,10 @@
           <span class="nav-text">Auditoria de Conflitos</span>
           <span class="badge-count" id="navConflictBadge">0</span>
         </button>
+        <button type="button" class="nav-item" data-tab="integrations">
+          <span class="nav-icon">🌐</span>
+          <span class="nav-text">Ecossistema SIG-Log</span>
+        </button>
       </nav>
 
       <div class="nav-section-title">SISTEMA & GOVERNANÇA</div>
@@ -449,6 +453,39 @@
                 <p>Todas as escalas registradas cumprem os requisitos de descanso mínimo e certificação.</p>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAINEL 5: ECOSSISTEMA SIG-LOG (INTEGRAÇÕES ENTRE SQUADS) -->
+      <section id="view-integrations" class="view-panel">
+        <div class="section-title-wrap flex-between">
+          <div>
+            <h2>Ecossistema SIG-Log &bull; Integração entre Squads</h2>
+            <p>Conexão REST e mensageria RabbitMQ (<code>siglog.events</code>) com WMS (Squad 01), Track IoT (Squad 03) e Customer (Squad 06).</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="btnRefreshIntegrations">
+            <span>🔄 Testar Conexão com Squads</span>
+          </button>
+        </div>
+
+        <div class="kpi-grid" id="squadsStatusGrid">
+          <div class="kpi-card">
+            <div class="kpi-top"><span class="kpi-title">Carregando...</span></div>
+            <div class="kpi-number">--</div>
+          </div>
+        </div>
+
+        <div class="content-card mt-6">
+          <div class="content-card-header">
+            <div>
+              <h3>Feed Operacional Integrado (Sinistros, Alertas IoT, Pedidos e Eventos RabbitMQ)</h3>
+              <p>Ocorrências externas que impactam escalas, motoristas e viagens em trânsito.</p>
+            </div>
+            <span class="tag-audit">ACL Corporativa Ativa</span>
+          </div>
+          <div class="content-card-body" id="integrationsFeedBody">
+            <p class="text-muted">Clique em "Testar Conexão com Squads" para consultar as APIs e eventos.</p>
           </div>
         </div>
       </section>

@@ -67,8 +67,18 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-rh_admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-siglog123}
       RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-siglog}:${RABBITMQ_DEFAULT_PASS:-siglog123}@rabbitmq:5672/
+      RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-siglog.events}
+      CONSUMIR_EVENTOS: ${CONSUMIR_EVENTOS:-true}
+      TRACK_BASE_URL: ${TRACK_BASE_URL:-http://host.docker.internal:8003}
+      TRACK_API_KEY: ${TRACK_API_KEY:-dev-people}
+      WMS_BASE_URL: ${WMS_BASE_URL:-http://host.docker.internal:8001}
+      WMS_API_KEY: ${WMS_API_KEY:-}
+      CUSTOMER_BASE_URL: ${CUSTOMER_BASE_URL:-http://host.docker.internal:8006}
+      CUSTOMER_API_KEY: ${CUSTOMER_API_KEY:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       STATIC_FOLDER: /app/static
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "5005:5005"
     depends_on:

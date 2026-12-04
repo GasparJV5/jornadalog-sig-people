@@ -140,7 +140,8 @@ document.addEventListener('DOMContentLoaded', () => {
     'dashboard': 'Painel Executivo',
     'employees': 'Quadro de Colaboradores',
     'allocations': 'Alocações & Escalas',
-    'conflicts': 'Auditoria de Conflitos'
+    'conflicts': 'Auditoria de Conflitos',
+    'integrations': 'Ecossistema SIG-Log (Squads)'
   };
 
   navButtons.forEach(btn => {
@@ -159,6 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (target === 'employees') loadEmployeesTable();
       if (target === 'dashboard') loadDashboardMetrics();
+      if (target === 'integrations') loadIntegrationsPanel();
     });
   });
 
@@ -571,7 +573,95 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // =========================================================================
-  // 11. SINCRONIZAÇÃO E BOOTSTRAP GERAL
+  // 12. ECOSSISTEMA SIG-LOG (INTEGRAÇÃO COM WMS, TRACK, CUSTOMER E RABBITMQ)
+  // =========================================================================
+  async function loadIntegrationsPanel() {
+    const grid = document.getElementById('squadsStatusGrid');
+    const feedEl = document.getElementById('integrationsFeedBody');
+    if (!grid || !feedEl) return;
+
+    try {
+      const [st, feed] = await Promise.all([
+        API.getIntegrationsStatus(),
+        API.getIntegrationsFeed()
+      ]);
+
+      const pillClass = (status) => {
+        if (status === 'online') return 'ok';
+        if (status === 'nao_configurado') return 'neutral';
+        return 'alert';
+      };
+
+      const cards = (st.squads || []).map(s => `
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-title">${s.squad}</span>
+            <span class="kpi-icon">${s.status === 'online' ? '🟢' : (s.status === 'nao_configurado' ? '⚪' : '🔴')}</span>
+          </div>
+          <div class="kpi-number" style="font-size: 20px; text-transform: uppercase;">${s.status}</div>
+          <div class="kpi-status ${pillClass(s.status)}">
+            <span>●</span> ${s.url || 'Defina URL no .env / Compose'}
+          </div>
+        </div>
+      `).join('');
+
+      const mqCard = `
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-title">RabbitMQ (siglog.events)</span>
+            <span class="kpi-icon">${st.consumidor_ativo ? '📨' : '⏸️'}</span>
+          </div>
+          <div class="kpi-number" style="font-size: 20px; text-transform: uppercase;">${st.rabbitmq}</div>
+          <div class="kpi-status ${st.consumidor_ativo ? 'ok' : 'neutral'}">
+            <span>●</span> Consumidor: ${st.consumidor_ativo ? 'Ativo (people.eventos)' : 'Desativado'}
+          </div>
+        </div>
+      `;
+
+      grid.innerHTML = cards + mqCard;
+
+      const sinistros = feed.sinistros_track || [];
+      const alertas = feed.alertas_track || [];
+      const pedidos = feed.pedidos_customer || [];
+      const eventos = feed.eventos_rabbitmq || [];
+
+      feedEl.innerHTML = `
+        <div class="prep-grid">
+          <div class="prep-card">
+            <h4>🚨 Sinistros & Alertas IoT (siglog-track)</h4>
+            <p class="text-muted">Fonte: ${feed.fontes?.['siglog-track'] || '-'}</p>
+            <p class="mt-4"><strong>Sinistros:</strong> ${sinistros.length} | <strong>Alertas:</strong> ${alertas.length}</p>
+            ${sinistros.slice(0, 3).map(i => `<div class="text-muted">• [${i.tipoSinistro || 'SINISTRO'}] Carga ${i.cargaId || '-'}</div>`).join('')}
+          </div>
+          <div class="prep-card">
+            <h4>📦 Pedidos no Portal (siglog-customer)</h4>
+            <p class="text-muted">Fonte: ${feed.fontes?.['siglog-customer'] || '-'}</p>
+            <p class="mt-4"><strong>Pedidos listados:</strong> ${pedidos.length}</p>
+            ${pedidos.slice(0, 3).map(o => `<div class="text-muted">• Pedido ${o.id || '-'} (${o.status || '-'})</div>`).join('')}
+          </div>
+          <div class="prep-card">
+            <h4>📨 Eventos Consumidos (RabbitMQ)</h4>
+            <p class="text-muted">Fila: <code>people.eventos</code></p>
+            <p class="mt-4"><strong>Recebidos:</strong> ${eventos.length}</p>
+            ${eventos.slice(0, 3).map(e => `<div class="text-muted">• ${e.eventType} (${e.producer})</div>`).join('')}
+          </div>
+        </div>
+      `;
+    } catch (err) {
+      feedEl.innerHTML = `<p class="text-alert">Erro ao carregar ecossistema: ${err.message}</p>`;
+    }
+  }
+
+  const btnRefreshIntegrations = document.getElementById('btnRefreshIntegrations');
+  if (btnRefreshIntegrations) {
+    btnRefreshIntegrations.addEventListener('click', () => {
+      loadIntegrationsPanel();
+      showFeedback('Status de integração com os Squads atualizado!', 'success');
+    });
+  }
+
+  // =========================================================================
+  // 13. SINCRONIZAÇÃO E BOOTSTRAP GERAL
   // =========================================================================
   const btnSync = document.getElementById('btnSync');
   if (btnSync) {

@@ -209,6 +209,16 @@ Todos os endpoints operam com requisições e respostas no padrão JSON e tratam
 | `POST` | `/journeys/validate` | `UC06` | Validação de limite diário de horas contínuas de condução |
 | `POST` | `/journeys/start` | Apoio | Abertura de jornada de trabalho em tempo real |
 | `POST` | `/journeys/{id}/finish` | Apoio | Encerramento de jornada e cômputo de horas trabalhadas |
+| `GET` | `/integrations/status` | Integração | Status de conexão REST/RabbitMQ com `siglog-wms`, `siglog-track` e `siglog-customer` |
+| `GET` | `/integrations/feed` | Integração | Feed operacional de sinistros/alertas IoT (`Track`), pedidos (`Customer`) e eventos RabbitMQ |
+| `GET` | `/metrics` | Telemetria | Métricas HTTP e de domínio no formato Prometheus |
+
+### Conexão com as APIs dos Outros Squads (`ads_universo_siglog`)
+Defina no `.env` ou no `docker-compose.yml`:
+* `TRACK_BASE_URL` (padrão container: `http://host.docker.internal:8003`, local: `http://localhost:8003`) + `TRACK_API_KEY=dev-people`
+* `WMS_BASE_URL` (padrão container: `http://host.docker.internal:8001`, local: `http://localhost:8001`)
+* `CUSTOMER_BASE_URL` (padrão container: `http://host.docker.internal:8006`, local: `http://localhost:8006`) + `CUSTOMER_API_KEY=<chave>`
+* **Mensageria RabbitMQ (`siglog.events`):** publica com envelope corporativo de 6 chaves e routing key `people.motorista_escalado` (consumida pelo `siglog-track`), e consome eventos na fila `people.eventos` (DLQ `people.eventos.dlq`).
 
 ---
 

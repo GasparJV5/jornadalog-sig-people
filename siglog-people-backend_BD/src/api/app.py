@@ -258,6 +258,31 @@ def create_app(container: Optional[object] = None) -> Flask:
                                          parse_dt(b["fim"], "fim"))
         return jsonify(s.descanso(d)), 201
 
+    # ------------------------------------------------------------ integrações entre squads
+    @app.get("/integrations/status")
+    def integrations_status():
+        return jsonify(c.squads_client.status_geral())
+
+    @app.get("/integrations/feed")
+    def integrations_feed():
+        eventos = c.eventos_recebidos.listar() if hasattr(c, "eventos_recebidos") else []
+        return jsonify(c.squads_client.feed_operacional(eventos))
+
+    if c.settings.consumir_eventos and not c.settings.rabbitmq_url.startswith("memory://"):
+        from src.infrastructure.consumidor import ConsumidorRabbitMQ
+
+        def _processar_evento_externo(msg: dict) -> bool:
+            ok, reg = c.eventos_recebidos.processar(msg)
+            if ok and reg:
+                app.config["observability"].registrar_evento(reg["eventType"])
+            return ok
+
+        ConsumidorRabbitMQ(
+            url=c.settings.rabbitmq_url,
+            processar=_processar_evento_externo,
+            exchange=c.settings.rabbitmq_exchange,
+        ).iniciar()
+
     return app
 
 

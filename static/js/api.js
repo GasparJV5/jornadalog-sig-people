@@ -178,7 +178,18 @@ const API = {
     return await handleResponse(res, 'Falha ao consolidar alocação no Outbox');
   },
 
-  // 11. Agregador Executivo para Dashboard (computação client-side resiliente)
+  // 11. Integrações com os outros Squads (WMS, Track, Customer, RabbitMQ)
+  async getIntegrationsStatus() {
+    const res = await fetch(`${API_BASE_URL}/integrations/status`);
+    return await handleResponse(res, 'Falha ao consultar status das integrações');
+  },
+
+  async getIntegrationsFeed() {
+    const res = await fetch(`${API_BASE_URL}/integrations/feed`);
+    return await handleResponse(res, 'Falha ao carregar feed operacional dos squads');
+  },
+
+  // 12. Agregador Executivo para Dashboard (computação client-side resiliente)
   async getDashboard() {
     try {
       const drivers = await this.getDrivers();

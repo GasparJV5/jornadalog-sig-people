@@ -21,7 +21,16 @@ class Settings:
     # Persistência: "memory" (padrão, usado nos testes) ou "postgres"
     persistence: str = os.getenv("PERSISTENCE", "memory")
     rabbitmq_url: str = os.getenv("RABBITMQ_URL", "memory://")
+    rabbitmq_exchange: str = os.getenv("RABBITMQ_EXCHANGE", "siglog.events")
+    consumir_eventos: bool = os.getenv("CONSUMIR_EVENTOS", "false").lower() == "true"
     service_name: str = "siglog-people"
+    # Integração REST com os outros Squads (marcolinoee/ads_universo_siglog)
+    track_base_url: str = os.getenv("TRACK_BASE_URL", "")
+    track_api_key: str = os.getenv("TRACK_API_KEY", "dev-people")
+    wms_base_url: str = os.getenv("WMS_BASE_URL", "")
+    wms_api_key: str = os.getenv("WMS_API_KEY", "")
+    customer_base_url: str = os.getenv("CUSTOMER_BASE_URL", "")
+    customer_api_key: str = os.getenv("CUSTOMER_API_KEY", "")
 
     def postgres_kwargs(self) -> dict:
         """Mesmas variáveis usadas por executar_migrations.py / executar_seeds.py."""
