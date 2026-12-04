@@ -105,9 +105,12 @@ cp .env.example .env
 Com um único comando na raiz do repositório, o Docker Compose sobe o banco PostgreSQL 18, aplica automaticamente as migrations `000`–`003` e seeds (`db-init`), inicia a API + Frontend na porta `5005` (`siglog-people-api`), o worker `outbox-relay` conectado ao RabbitMQ e toda a stack de monitoramento:
 
 ```powershell
-# Na raiz do repositório:
+# Na raiz do repositório (sobe Postgres, Migrations/Seeds, RabbitMQ, Outbox Relay e API+Front):
 Copy-Item .env.example .env   # (opcional: já há defaults configurados)
 docker compose up --build -d
+
+# Opcional: subir também Prometheus, Grafana, Jaeger e OTel Collector:
+docker compose --profile monitoring up -d
 ```
 
 * Interface Web + API REST: **`http://localhost:5005`**
