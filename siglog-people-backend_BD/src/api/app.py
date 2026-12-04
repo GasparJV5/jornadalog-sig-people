@@ -1,5 +1,7 @@
 """Camada API (Flask): controllers finos que delegam aos casos de uso."""
 import logging
+import os
+from pathlib import Path
 from typing import Optional
 
 from flask import Flask, g, jsonify, request, send_from_directory
@@ -9,6 +11,18 @@ from src.api.parsing import parse_date, parse_dt, parse_time, require
 from src.application.use_cases import AlocacaoNegada
 from src.config.container import build_container
 from src.domain.errors import ConflictError, DomainError, NotFoundError, ValidationError
+from src.infrastructure.observability import instrumentar_app
+
+
+def _resolve_static_dir() -> str:
+    env_dir = os.getenv("STATIC_FOLDER")
+    if env_dir and Path(env_dir).is_dir():
+        return str(Path(env_dir).resolve())
+    for idx in (2, 3):
+        parents = Path(__file__).resolve().parents
+        if len(parents) > idx and (parents[idx] / "static").is_dir():
+            return str(parents[idx] / "static")
+    return "../../../static"
 
 
 def _err(code: str, message: str, status: int, **extra):
@@ -16,17 +30,20 @@ def _err(code: str, message: str, status: int, **extra):
 
 
 def create_app(container: Optional[object] = None) -> Flask:
-    app = Flask(__name__, static_folder="../../../static", static_url_path="/static")
+    app = Flask(__name__, static_folder=_resolve_static_dir(), static_url_path="/static")
     c = container or build_container()
     app.config["container"] = c
+    instrumentar_app(app, c)
     body = lambda: request.get_json(silent=True) or {}
 
-    # ------------------------------------------------------------ cors
+    # ------------------------------------------------------------ cors & seguranca
     @app.after_request
     def _cors(response):
         response.headers["Access-Control-Allow-Origin"] = "*"
         response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
         return response
 
     @app.before_request

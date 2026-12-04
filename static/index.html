@@ -350,6 +350,73 @@
             </form>
           </div>
         </div>
+
+        <!-- Preparação rápida de recursos para PostgreSQL limpo (Veículo, Disponibilidade, Escala) -->
+        <div class="content-card mt-6">
+          <div class="content-card-header">
+            <div>
+              <h3>Preparação Rápida de Recursos (UC02, UC03, UC05)</h3>
+              <p>Cadastre disponibilidade, veículo e escala diretamente na base antes de emitir a alocação.</p>
+            </div>
+            <span class="tag-audit">Fluxo Completo Ponta a Ponta</span>
+          </div>
+          <div class="content-card-body">
+            <div class="prep-grid">
+              <form id="formQuickAvailability" class="prep-card">
+                <h4>1. Disponibilidade do Motorista</h4>
+                <div class="form-group">
+                  <label for="availDriverId">ID do Motorista</label>
+                  <input type="number" id="availDriverId" value="1" required>
+                </div>
+                <div class="form-group">
+                  <label for="availStart">Início Livre</label>
+                  <input type="datetime-local" id="availStart" required>
+                </div>
+                <div class="form-group">
+                  <label for="availEnd">Fim Livre</label>
+                  <input type="datetime-local" id="availEnd" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm btn-block">Registrar Disponibilidade</button>
+              </form>
+
+              <form id="formQuickVehicle" class="prep-card">
+                <h4>2. Cadastrar Veículo</h4>
+                <div class="form-group">
+                  <label for="vehPlaca">Placa</label>
+                  <input type="text" id="vehPlaca" placeholder="ABC1D23" value="ABC1D23" required>
+                </div>
+                <div class="form-group">
+                  <label for="vehCnh">CNH Exigida</label>
+                  <select id="vehCnh" required>
+                    <option value="E">Categoria E</option>
+                    <option value="D">Categoria D</option>
+                    <option value="C" selected>Categoria C</option>
+                    <option value="B">Categoria B</option>
+                    <option value="A">Categoria A</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="vehModelo">Modelo</label>
+                  <input type="text" id="vehModelo" placeholder="Volvo FH 540" value="Volvo FH 540">
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm btn-block">Salvar Veículo</button>
+              </form>
+
+              <form id="formQuickSchedule" class="prep-card">
+                <h4>3. Planejar Escala (Turnos Seed: 1=Manhã, 2=Tarde, 3=Noite)</h4>
+                <div class="form-group">
+                  <label for="schedDate">Data da Escala</label>
+                  <input type="date" id="schedDate" required>
+                </div>
+                <div class="form-group">
+                  <label for="schedTurnoId">ID do Turno</label>
+                  <input type="number" id="schedTurnoId" value="1" min="1" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm btn-block">Criar Escala</button>
+              </form>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- PAINEL 4: AUDITORIA DE CONFLITOS -->

@@ -448,7 +448,79 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // =========================================================================
-  // 10. AUDITORIA DE CONFLITOS POR ESCALA (UC09)
+  // 10. PREPARAÇÃO RÁPIDA DE RECURSOS (UC03, VEÍCULO, UC05)
+  // =========================================================================
+  const availStart = document.getElementById('availStart');
+  const availEnd = document.getElementById('availEnd');
+  const schedDate = document.getElementById('schedDate');
+  if (availStart && availEnd && schedDate) {
+    const hoje = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const ymd = `${hoje.getFullYear()}-${pad(hoje.getMonth() + 1)}-${pad(hoje.getDate())}`;
+    if (!schedDate.value) schedDate.value = ymd;
+    if (!availStart.value) availStart.value = `${ymd}T00:00`;
+    if (!availEnd.value) availEnd.value = `${ymd}T23:59`;
+  }
+
+  const formQuickAvailability = document.getElementById('formQuickAvailability');
+  if (formQuickAvailability) {
+    formQuickAvailability.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const driverId = document.getElementById('availDriverId')?.value?.trim();
+      const inicio = document.getElementById('availStart')?.value;
+      const fim = document.getElementById('availEnd')?.value;
+      try {
+        await API.addAvailability(driverId, {
+          inicio: new Date(inicio).toISOString(),
+          fim: new Date(fim).toISOString(),
+          disponivel: true
+        });
+        showFeedback(`Disponibilidade registrada para o motorista #${driverId}!`, 'success');
+      } catch (err) {
+        showFeedback(err.message || 'Erro ao registrar disponibilidade.', 'error');
+      }
+    });
+  }
+
+  const formQuickVehicle = document.getElementById('formQuickVehicle');
+  if (formQuickVehicle) {
+    formQuickVehicle.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const placa = document.getElementById('vehPlaca')?.value?.trim();
+      const cnh_exigida = document.getElementById('vehCnh')?.value || 'C';
+      const modelo = document.getElementById('vehModelo')?.value?.trim() || undefined;
+      try {
+        const v = await API.createVehicle({ placa, cnh_exigida, modelo });
+        const allocVeh = document.getElementById('allocVehicleId');
+        if (allocVeh && v.id) allocVeh.value = v.id;
+        showFeedback(`Veículo ${v.placa} cadastrado com ID #${v.id}!`, 'success');
+      } catch (err) {
+        showFeedback(err.message || 'Erro ao cadastrar veículo.', 'error');
+      }
+    });
+  }
+
+  const formQuickSchedule = document.getElementById('formQuickSchedule');
+  if (formQuickSchedule) {
+    formQuickSchedule.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = document.getElementById('schedDate')?.value;
+      const turno_id = document.getElementById('schedTurnoId')?.value?.trim();
+      try {
+        const esc = await API.createSchedule({ data, turno_id });
+        const allocSched = document.getElementById('allocScheduleId');
+        const confSched = document.getElementById('conflictScheduleId');
+        if (allocSched && esc.id) allocSched.value = esc.id;
+        if (confSched && esc.id) confSched.value = esc.id;
+        showFeedback(`Escala #${esc.id} criada para ${esc.data}!`, 'success');
+      } catch (err) {
+        showFeedback(err.message || 'Erro ao criar escala.', 'error');
+      }
+    });
+  }
+
+  // =========================================================================
+  // 11. AUDITORIA DE CONFLITOS POR ESCALA (UC09)
   // =========================================================================
   const formSearchConflicts = document.getElementById('formSearchConflicts');
   if (formSearchConflicts) {

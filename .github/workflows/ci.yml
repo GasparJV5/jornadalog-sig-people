@@ -1,0 +1,50 @@
+name: CI - SIG-Log People
+
+on:
+  push:
+    branches: [main, develop, "feat/**", "feature/**"]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  lint-and-test:
+    name: Lint, Unit, Integration & Contract Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r siglog-people-backend_BD/requirements.txt
+
+      - name: Compile check (Lint / Syntax)
+        run: python -m compileall -q siglog-people-backend_BD/src
+
+      - name: Run automated test suite
+        run: python -m unittest discover -s siglog-people-backend_BD/tests -t siglog-people-backend_BD -v
+
+  docker-build-and-scan:
+    name: Docker Build & Trivy Security Scan
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t siglog-people:${{ github.sha }} .
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: siglog-people:${{ github.sha }}
+          format: table
+          exit-code: "0"
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH

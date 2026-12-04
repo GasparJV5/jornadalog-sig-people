@@ -101,51 +101,50 @@ cp .env.example .env
 
 ## 5. Modos de Execução da Aplicação
 
-### MODO A: Execução em Memória (Rápida / Demonstração sem Docker)
-Ideal para avaliação rápida das regras de negócio, interface web e contrato da API:
+### MODO A: Tudo em Containers Docker (Recomendado — API + Frontend + PostgreSQL + RabbitMQ + Observabilidade)
+Com um único comando na raiz do repositório, o Docker Compose sobe o banco PostgreSQL 18, aplica automaticamente as migrations `000`–`003` e seeds (`db-init`), inicia a API + Frontend na porta `5005` (`siglog-people-api`), o worker `outbox-relay` conectado ao RabbitMQ e toda a stack de monitoramento:
 
 ```powershell
-# A partir da pasta do backend consolidado:
+# Na raiz do repositório:
+Copy-Item .env.example .env   # (opcional: já há defaults configurados)
+docker compose up --build -d
+```
+
+* Interface Web + API REST: **`http://localhost:5005`**
+* Saúde da API: **`http://localhost:5005/health`**
+* Métricas Prometheus: **`http://localhost:5005/metrics`**
+* Verificar containers ativos: `docker compose ps`
+
+---
+
+### MODO B: Execução Local em Memória (Rápida / Sem Docker)
+Ideal para testes unitários ou validação rápida sem subir containers:
+
+```powershell
 cd siglog-people-backend_BD
 python -m src.api.app
 ```
 
-* O servidor Flask iniciará em: **`http://localhost:5005`**
-* Teste de saúde da API: **`http://localhost:5005/health`**
+* O servidor Flask iniciará em **`http://localhost:5005`** com `PERSISTENCE=memory`.
 
 ---
 
-### MODO B: Execução Completa com Persistência em Banco PostgreSQL + Docker
+### MODO C: Backend Local apontando para PostgreSQL em Docker
+Caso deseje rodar o Python fora do container contra o PostgreSQL do Docker:
 
-#### 1. Inicializar os Containers de Infraestrutura:
 ```powershell
-docker compose up -d
-```
-Verifique se os containers estão operacionais com `docker compose ps`.
-
-#### 2. Executar as Migrations do Banco de Dados:
-Aplica o versionamento estrutural das tabelas (000 a 003):
-```powershell
+docker compose up -d postgres rabbitmq
 python siglog-people-backend_BD/database/scripts/executar_migrations.py
-```
-
-#### 3. Executar os Seeds Iniciais:
-Popula cargos obrigatórios (`Motorista`, `Operador`), certificações (`CNH`, `MOPP`) e turnos operacionais:
-```powershell
 python siglog-people-backend_BD/database/scripts/executar_seeds.py
-```
 
-#### 4. Iniciar o Backend Flask apontando para o PostgreSQL:
-* **No Windows (PowerShell):**
-  ```powershell
-  cd siglog-people-backend_BD
-  $env:PERSISTENCE="postgres"; python -m src.api.app
-  ```
-* **No Linux / macOS:**
-  ```bash
-  cd siglog-people-backend_BD
-  PERSISTENCE=postgres python3 -m src.api.app
-  ```
+# No Windows (PowerShell):
+cd siglog-people-backend_BD
+$env:PERSISTENCE="postgres"; $env:POSTGRES_PASSWORD="siglog123"; python -m src.api.app
+
+# No Linux / macOS:
+cd siglog-people-backend_BD
+PERSISTENCE=postgres POSTGRES_PASSWORD=siglog123 python3 -m src.api.app
+```
 
 ---
 
