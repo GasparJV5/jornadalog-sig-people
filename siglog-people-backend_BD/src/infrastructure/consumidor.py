@@ -1,0 +1,104 @@
+"""Consumidor RabbitMQ do SIG-Log People (fila `people.eventos` + DLQ `people.eventos.dlq`).
+
+Recebe eventos publicados por outros squads no exchange corporativo `siglog.events`:
+- `fleet.rota_otimizada` (RotaOtimizada)
+- `fleet.viagem_iniciada` (ViagemIniciada)
+- `track.sinistro_registrado` (SinistroRegistrado)
+- `track.sensor_temperatura_alerta` (SensorTemperaturaAlerta)
+- `customer.entrega_avaliada` (EntregaAvaliada)
+- `wms.carga_expedida` (CargaExpedida)
+"""
+import json
+import logging
+import threading
+from typing import Callable, List, Optional
+
+from src.infrastructure.acl_corporativa import EVENTOS_INTERESSE_ENTRADA
+from src.infrastructure.publishers import log_json
+
+logger = logging.getLogger("siglog-people.consumidor")
+
+
+def tratar_mensagem(corpo: bytes, processar: Callable[[dict], bool]) -> bool:
+    try:
+        msg = json.loads(corpo)
+        if not isinstance(msg, dict):
+            raise ValueError("mensagem nao e objeto JSON")
+        processar(msg)
+        return True
+    except Exception as exc:
+        log_json(logging.WARNING, "MensagemRejeitadaDLQ", erro=str(exc)[:200])
+        return False
+
+
+def declarar_topologia(
+    canal,
+    exchange: str = "siglog.events",
+    dlx: str = "siglog.events.dlx",
+    fila: str = "people.eventos",
+    routing_keys: Optional[List[str]] = None,
+) -> None:
+    chaves = routing_keys or list(EVENTOS_INTERESSE_ENTRADA.keys())
+    canal.exchange_declare(exchange, exchange_type="topic", durable=True)
+    canal.exchange_declare(dlx, exchange_type="direct", durable=True)
+    canal.queue_declare(f"{fila}.dlq", durable=True)
+    canal.queue_bind(f"{fila}.dlq", dlx, routing_key=fila)
+    canal.queue_declare(
+        fila,
+        durable=True,
+        arguments={"x-dead-letter-exchange": dlx, "x-dead-letter-routing-key": fila},
+    )
+    for chave in chaves:
+        canal.queue_bind(fila, exchange, routing_key=chave)
+
+
+class ConsumidorRabbitMQ:  # pragma: no cover - depende de broker RabbitMQ ativo
+    def __init__(
+        self,
+        url: str,
+        processar: Callable[[dict], bool],
+        exchange: str = "siglog.events",
+        dlx: str = "siglog.events.dlx",
+        fila: str = "people.eventos",
+        routing_keys: Optional[List[str]] = None,
+    ):
+        self._url = url
+        self._processar = processar
+        self._exchange = exchange
+        self._dlx = dlx
+        self._fila = fila
+        self._routing_keys = routing_keys or list(EVENTOS_INTERESSE_ENTRADA.keys())
+        self._parar = threading.Event()
+        self._conn = None
+
+    def _callback(self, canal, metodo, _props, corpo):
+        if tratar_mensagem(corpo, self._processar):
+            canal.basic_ack(metodo.delivery_tag)
+        else:
+            canal.basic_nack(metodo.delivery_tag, requeue=False)
+
+    def _rodar(self) -> None:
+        import pika
+        params = pika.URLParameters(self._url)
+        while not self._parar.is_set():
+            try:
+                self._conn = pika.BlockingConnection(params)
+                canal = self._conn.channel()
+                declarar_topologia(canal, self._exchange, self._dlx, self._fila, self._routing_keys)
+                canal.basic_qos(prefetch_count=20)
+                canal.basic_consume(self._fila, self._callback)
+                log_json(logging.INFO, "ConsumidorIniciado", fila=self._fila)
+                while not self._parar.is_set():
+                    self._conn.process_data_events(time_limit=1)
+            except Exception as exc:
+                log_json(logging.WARNING, "FilaIndisponivel", fila=self._fila, erro=str(exc)[:150])
+                self._parar.wait(5)
+            finally:
+                if self._conn and self._conn.is_open:
+                    self._conn.close()
+
+    def iniciar(self) -> None:
+        threading.Thread(target=self._rodar, daemon=True, name=f"consumidor-{self._fila}").start()
+
+    def parar(self) -> None:
+        self._parar.set()

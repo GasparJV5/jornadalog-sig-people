@@ -1,0 +1,17 @@
+{
+  "eventType": "MotoristaEscalado",
+  "version": "1.0",
+  "eventId": "550e8400-e29b-41d4-a716-446655440000",
+  "occurredAt": "2026-03-02T06:00:00Z",
+  "producer": "siglog-people",
+  "payload": {
+    "alocacaoId": "1",
+    "escalaId": "1",
+    "motoristaId": "1",
+    "veiculoId": "1",
+    "viagemId": "VG-2026-089",
+    "inicioJornadaAt": "2026-03-02T06:00:00",
+    "fimPrevistoAt": "2026-03-02T14:00:00",
+    "cnhCategoria": "E"
+  }
+}

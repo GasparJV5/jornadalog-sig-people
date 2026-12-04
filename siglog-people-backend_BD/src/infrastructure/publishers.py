@@ -4,6 +4,7 @@ from typing import List
 
 from src.application.ports import EventPublisher
 from src.domain.events import DomainEvent
+from src.infrastructure.acl_corporativa import para_envelope_corporativo, routing_key_corporativa
 
 logger = logging.getLogger("siglog-people")
 
@@ -31,8 +32,8 @@ class InMemoryEventPublisher(EventPublisher):
 
 
 class RabbitMQEventPublisher(EventPublisher):
-    """Publica em exchange topic 'siglog.events' (routing key = nome do evento).
-    Requer `pika`. Não é exercitado nos testes automatizados deste pacote."""
+    """Publica na exchange topic 'siglog.events' usando o envelope corporativo oficial
+    e routing keys `<modulo>.<evento_snake_case>` (ex.: `people.motorista_escalado`)."""
 
     def __init__(self, url: str, exchange: str = "siglog.events"):
         import pika  # import tardio: dependência opcional
@@ -45,10 +46,13 @@ class RabbitMQEventPublisher(EventPublisher):
         self.publish_envelope(event.name, event.to_dict())
 
     def publish_envelope(self, nome: str, envelope: dict) -> None:
-        """Publica um envelope já pronto (usado pelo relay da outbox)."""
+        """Traduz para o envelope corporativo (6 chaves) e publica com routing key oficial."""
         import pika
+        corp = para_envelope_corporativo(nome, envelope)
+        rkey = routing_key_corporativa(corp["eventType"])
         self._ch.basic_publish(
-            exchange=self._exchange, routing_key=nome,
-            body=json.dumps(envelope),
+            exchange=self._exchange, routing_key=rkey,
+            body=json.dumps(corp),
             properties=pika.BasicProperties(content_type="application/json", delivery_mode=2))
-        log_json(logging.INFO, nome, event_id=envelope.get("event_id"), destino="rabbitmq")
+        log_json(logging.INFO, corp["eventType"], event_id=corp["eventId"],
+                 routing_key=rkey, destino="rabbitmq")

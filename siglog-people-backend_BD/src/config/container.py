@@ -6,7 +6,9 @@ from src.application import use_cases as uc
 from src.application.ports import EventPublisher
 from src.config.settings import Settings
 from src.infrastructure import memory_repositories as mr
+from src.infrastructure.acl_corporativa import RepositorioEventosRecebidos
 from src.infrastructure.publishers import InMemoryEventPublisher, RabbitMQEventPublisher
+from src.infrastructure.squads_client import SquadsIntegrationClient
 
 
 def _repos_memoria() -> uc.Repos:
@@ -36,6 +38,8 @@ def build_container(settings: Optional[Settings] = None,
     make = lambda cls: cls(repos, publisher, settings)
     return SimpleNamespace(
         settings=settings, publisher=publisher, repos=repos, db=db,
+        eventos_recebidos=RepositorioEventosRecebidos(),
+        squads_client=SquadsIntegrationClient(settings),
         cadastrar_funcionario=make(uc.CadastrarFuncionario),
         registrar_certificacao=make(uc.RegistrarCertificacao),
         registrar_disponibilidade=make(uc.RegistrarDisponibilidade),

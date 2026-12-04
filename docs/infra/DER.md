@@ -2,9 +2,7 @@
 
 ## 1. Objetivo
 
-Este documento apresenta o Diagrama Entidade-Relacionamento (DER) do banco de dados RH_Jornada, desenvolvido em PostgreSQL 18.
-
-O banco gerencia funcionários, cargos, certificações, disponibilidades, turnos, escalas, registros de jornada, veículos e descansos.
+Este documento apresenta o Diagrama Entidade-Relacionamento (DER) atualizado do banco de dados `RH_Jornada`, desenvolvido em PostgreSQL 18 (migrations `000` a `003`).
 
 ## 2. Diagrama Entidade-Relacionamento
 
@@ -17,6 +15,9 @@ erDiagram
     TURNOS ||--o{ ESCALAS : define
     ESCALAS ||--o{ ALOCACOES : contem
     FUNCIONARIOS ||--o{ ALOCACOES : recebe
+    VEICULOS ||--o{ ALOCACOES : alocado_em
+    VEICULOS ||--o{ VEICULO_CERTIFICACOES_EXIGIDAS : exige
+    CERTIFICACOES ||--o{ VEICULO_CERTIFICACOES_EXIGIDAS : requerida_por
     ALOCACOES ||--o{ REGISTROS_JORNADA : gera
     FUNCIONARIOS ||--o{ DESCANSOS : possui
 
@@ -31,6 +32,8 @@ erDiagram
         bigint id PK
         varchar matricula UK
         varchar nome
+        varchar cpf UK
+        char cnh_categoria
         varchar email UK
         bigint cargo_id FK
         date data_admissao
@@ -62,6 +65,7 @@ erDiagram
         time hora_fim
         date vigencia_inicio
         date vigencia_fim
+        boolean disponivel
     }
 
     TURNOS {
@@ -85,11 +89,11 @@ erDiagram
         bigint id PK
         bigint escala_id FK
         bigint funcionario_id FK
-        varchar funcao_exercida
+        bigint veiculo_id FK
+        varchar viagem_id
         time hora_inicio
         time hora_fim
         varchar status
-        text observacoes
     }
 
     REGISTROS_JORNADA {
@@ -106,7 +110,13 @@ erDiagram
         varchar modelo
         varchar marca
         integer ano
+        char cnh_exigida
         varchar status
+    }
+
+    VEICULO_CERTIFICACOES_EXIGIDAS {
+        bigint veiculo_id PK,FK
+        bigint certificacao_id PK,FK
     }
 
     DESCANSOS {
@@ -116,7 +126,6 @@ erDiagram
         timestamp fim_descanso
         text observacoes
         timestamp criado_em
-
     }
 
     OUTBOX_EVENTOS {
@@ -132,23 +141,11 @@ erDiagram
     }
 ```
 
-## 3. Descrição dos relacionamentos
-
-- Cargos e Funcionários: um cargo pode estar associado a vários funcionários.
-- Funcionários e Certificações: relacionamento intermediado pela tabela funcionario_certificacoes.
-- Funcionários e Disponibilidades: um funcionário pode possuir várias disponibilidades.
-- Turnos e Escalas: um turno pode ser utilizado em várias escalas.
-- Escalas e Alocações: uma escala pode conter várias alocações.
-- Funcionários e Alocações: um funcionário pode possuir várias alocações.
-- Alocações e Registros de Jornada: uma alocação pode possuir vários registros de jornada.
-- Funcionários e Descansos: um funcionário pode possuir vários registros de descanso.
-
-## 4. Tabela de eventos
-
-A tabela outbox_eventos armazena eventos que serão enviados futuramente ao RabbitMQ. O campo agregado_id identifica o registro relacionado ao evento, sem possuir uma chave estrangeira direta.
-
-## 5. SGBD
-
-- Sistema gerenciador: PostgreSQL
-- Versão: 18
-- Banco de dados: RH_Jornada
+## 3. Descrição dos Relacionamentos
+- **Cargos e Funcionários:** um cargo pode estar associado a vários funcionários.
+- **Funcionários e Certificações:** relacionamento N:N intermediado por `funcionario_certificacoes`.
+- **Veículos e Certificações Exigidas:** relacionamento N:N intermediado por `veiculo_certificacoes_exigidas` (migration `003`).
+- **Escalas, Funcionários, Veículos e Alocações:** cada alocação pertence a uma escala, vincula um funcionário e um veículo (`veiculo_id`, `viagem_id` da migration `003`).
+- **Alocações e Registros de Jornada:** uma alocação pode possuir registros de entrada/saída reais.
+- **Funcionários e Descansos / Disponibilidades:** histórico de descansos e janelas semanais de disponibilidade.
+- **Outbox de Eventos:** `outbox_eventos` armazena eventos JSONB gravados na mesma transação para entrega garantida no RabbitMQ.

@@ -1,67 +1,172 @@
-
 services:
   postgres:
-    image: postgres:18
+    image: postgres:18-alpine
     container_name: rh_jornada_db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: RH_Jornada
-      POSTGRES_USER: rh_admin
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-RH_Jornada}
+      POSTGRES_USER: ${POSTGRES_USER:-rh_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-siglog123}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - rh_jornada_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rh_admin} -d ${POSTGRES_DB:-RH_Jornada}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
 
-  postgres-exporter:
-    image: prometheuscommunity/postgres-exporter:latest
-    container_name: rh_jornada_postgres_exporter
+  siglog-people-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: siglog-people:local
+    container_name: siglog_people_api
     restart: unless-stopped
     environment:
-      DATA_SOURCE_URI: postgres:5432/RH_Jornada?sslmode=disable
-      DATA_SOURCE_USER: rh_admin
-      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD}
+      PERSISTENCE: ${PERSISTENCE:-postgres}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-RH_Jornada}
+      POSTGRES_USER: ${POSTGRES_USER:-rh_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-siglog123}
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-siglog}:${RABBITMQ_DEFAULT_PASS:-siglog123}@rabbitmq:5672/
+      RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-siglog.events}
+      CONSUMIR_EVENTOS: ${CONSUMIR_EVENTOS:-true}
+      TRACK_BASE_URL: ${TRACK_BASE_URL:-http://host.docker.internal:8003}
+      TRACK_API_KEY: ${TRACK_API_KEY:-dev-people}
+      WMS_BASE_URL: ${WMS_BASE_URL:-http://host.docker.internal:8001}
+      WMS_API_KEY: ${WMS_API_KEY:-}
+      CUSTOMER_BASE_URL: ${CUSTOMER_BASE_URL:-http://host.docker.internal:8006}
+      CUSTOMER_API_KEY: ${CUSTOMER_API_KEY:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      STATIC_FOLDER: /app/static
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "5005:5005"
     depends_on:
-      - postgres
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5005/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  db-init:
+    image: siglog-people:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rh_jornada_db_init
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-RH_Jornada}
+      POSTGRES_USER: ${POSTGRES_USER:-rh_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-siglog123}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      sh -c "python database/scripts/executar_migrations.py && python database/scripts/executar_seeds.py"
+    restart: "no"
 
   rabbitmq:
-    image: rabbitmq:4-management
+    image: rabbitmq:4-management-alpine
     container_name: rh_jornada_rabbitmq
     restart: unless-stopped
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-siglog}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-siglog123}
     ports:
       - "5672:5672"
       - "15672:15672"
     volumes:
       - rh_jornada_rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  outbox-relay:
+    image: siglog-people:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: siglog_people_outbox_relay
+    restart: unless-stopped
+    environment:
+      PERSISTENCE: postgres
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-RH_Jornada}
+      POSTGRES_USER: ${POSTGRES_USER:-rh_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-siglog123}
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-siglog}:${RABBITMQ_DEFAULT_PASS:-siglog123}@rabbitmq:5672/
+      OUTBOX_INTERVALO_SEGUNDOS: ${OUTBOX_INTERVALO_SEGUNDOS:-2}
+      OUTBOX_MAX_TENTATIVAS: ${OUTBOX_MAX_TENTATIVAS:-5}
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    command: ["python", "-m", "src.infrastructure.outbox_relay"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os; os.kill(1, 0)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:latest
+    container_name: rh_jornada_postgres_exporter
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-RH_Jornada}?sslmode=disable
+      DATA_SOURCE_USER: ${POSTGRES_USER:-rh_admin}
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:-siglog123}
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   prometheus:
     image: prom/prometheus:latest
     container_name: rh_jornada_prometheus
+    profiles: ["monitoring"]
     restart: unless-stopped
     ports:
       - "9090:9090"
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
+    depends_on:
+      - siglog-people-api
 
   grafana:
     image: grafana/grafana:latest
     container_name: rh_jornada_grafana
+    profiles: ["monitoring"]
     restart: unless-stopped
     ports:
       - "3000:3000"
     volumes:
       - grafana_data:/var/lib/grafana
       - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       - prometheus
+      - jaeger
 
   jaeger:
     image: jaegertracing/jaeger:2.13.0
     container_name: rh_jornada_jaeger
+    profiles: ["monitoring"]
     restart: unless-stopped
     ports:
       - "16686:16686"
@@ -69,6 +174,7 @@ services:
   otel-collector:
     image: otel/opentelemetry-collector-contrib:latest
     container_name: rh_jornada_otel
+    profiles: ["monitoring"]
     restart: unless-stopped
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     volumes:
