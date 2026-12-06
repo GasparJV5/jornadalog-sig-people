@@ -1,0 +1,98 @@
+# Modo Nuvem / Supabase (sem container Postgres local).
+# Uso:
+#   1. Defina DATABASE_URL no .env (Session pooler do Supabase com ?sslmode=require)
+#   2. docker compose -f docker-compose.supabase.yml up --build -d
+services:
+  db-init:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: siglog-people:local
+    container_name: rh_jornada_db_init_supabase
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
+      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-require}
+    command: >
+      sh -c "python database/scripts/executar_migrations.py && python database/scripts/executar_seeds.py"
+    restart: "no"
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: rh_jornada_rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-siglog}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-siglog123}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rh_jornada_rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  siglog-people-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: siglog-people:local
+    container_name: siglog_people_api
+    restart: unless-stopped
+    environment:
+      PERSISTENCE: postgres
+      DATABASE_URL: ${DATABASE_URL:-}
+      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-require}
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-siglog}:${RABBITMQ_DEFAULT_PASS:-siglog123}@rabbitmq:5672/
+      RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-siglog.events}
+      CONSUMIR_EVENTOS: ${CONSUMIR_EVENTOS:-true}
+      TRACK_BASE_URL: ${TRACK_BASE_URL:-http://host.docker.internal:8003}
+      TRACK_API_KEY: ${TRACK_API_KEY:-dev-people}
+      WMS_BASE_URL: ${WMS_BASE_URL:-http://host.docker.internal:8001}
+      WMS_API_KEY: ${WMS_API_KEY:-}
+      CUSTOMER_BASE_URL: ${CUSTOMER_BASE_URL:-http://host.docker.internal:8006}
+      CUSTOMER_API_KEY: ${CUSTOMER_API_KEY:-}
+      STATIC_FOLDER: /app/static
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "5005:5005"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5005/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  outbox-relay:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: siglog-people:local
+    container_name: siglog_people_outbox_relay
+    restart: unless-stopped
+    environment:
+      PERSISTENCE: postgres
+      DATABASE_URL: ${DATABASE_URL:-}
+      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-require}
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-siglog}:${RABBITMQ_DEFAULT_PASS:-siglog123}@rabbitmq:5672/
+      OUTBOX_INTERVALO_SEGUNDOS: ${OUTBOX_INTERVALO_SEGUNDOS:-2}
+      OUTBOX_MAX_TENTATIVAS: ${OUTBOX_MAX_TENTATIVAS:-5}
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    command: ["python", "-m", "src.infrastructure.outbox_relay"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os; os.kill(1, 0)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  rh_jornada_rabbitmq_data:

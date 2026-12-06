@@ -17,20 +17,22 @@ def arquivos():
     return sorted(PASTA.glob("*.sql"), key=lambda p: p.name)
 
 
-def ja_aplicadas(conn) -> set:
+def ja_aplicadas(conn) -> tuple:
     existe = conn.execute("SELECT to_regclass('public.controle_migrations')").fetchone()[0]
     if not existe:
-        return set()          # banco virgem: a 000 cria a tabela de controle
-    return {r[0] for r in conn.execute("SELECT versao FROM controle_migrations")}
+        return set(), set()   # banco virgem: a 000 cria a tabela de controle
+    rows = conn.execute("SELECT versao, nome_arquivo FROM controle_migrations").fetchall()
+    return {r[0] for r in rows}, {r[1] for r in rows}
 
 
 def main() -> int:
     with conectar() as conn:
-        aplicadas = ja_aplicadas(conn)
+        versoes, nomes = ja_aplicadas(conn)
         novas = 0
         for arq in arquivos():
             versao = arq.stem
-            if versao in aplicadas:
+            prefixo = arq.name.split("_", 1)[0]
+            if versao in versoes or prefixo in versoes or arq.name in nomes:
                 print(f"= {arq.name} (já aplicada)")
                 continue
             try:

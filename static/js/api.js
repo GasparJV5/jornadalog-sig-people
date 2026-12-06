@@ -6,8 +6,10 @@
 
 const getApiBaseUrl = () => {
   if (typeof window !== 'undefined' && window.location && window.location.origin) {
-    if (window.location.origin.includes('5005')) {
-      return window.location.origin;
+    const { protocol, origin, port } = window.location;
+    // Funciona em localhost:5005, Cloudflare Tunnel (trycloudflare.com), ngrok ou nuvem
+    if ((protocol === 'http:' || protocol === 'https:') && !['3000', '5173', '5500', '8080'].includes(port)) {
+      return origin;
     }
   }
   return 'http://localhost:5005';
@@ -178,7 +180,18 @@ const API = {
     return await handleResponse(res, 'Falha ao consolidar alocação no Outbox');
   },
 
-  // 11. Agregador Executivo para Dashboard (computação client-side resiliente)
+  // 11. Integrações com os outros Squads (WMS, Track, Customer, RabbitMQ)
+  async getIntegrationsStatus() {
+    const res = await fetch(`${API_BASE_URL}/integrations/status`);
+    return await handleResponse(res, 'Falha ao consultar status das integrações');
+  },
+
+  async getIntegrationsFeed() {
+    const res = await fetch(`${API_BASE_URL}/integrations/feed`);
+    return await handleResponse(res, 'Falha ao carregar feed operacional dos squads');
+  },
+
+  // 12. Agregador Executivo para Dashboard (computação client-side resiliente)
   async getDashboard() {
     try {
       const drivers = await this.getDrivers();

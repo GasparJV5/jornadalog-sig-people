@@ -4,9 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SIG-Log Enterprise | Gestão de Jornadas & Pessoas</title>
-  <link rel="stylesheet" href="css/app.css">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2.2'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 
@@ -123,11 +125,15 @@
           <span class="nav-text">Auditoria de Conflitos</span>
           <span class="badge-count" id="navConflictBadge">0</span>
         </button>
+        <button type="button" class="nav-item" data-tab="integrations">
+          <span class="nav-icon">🌐</span>
+          <span class="nav-text">Ecossistema SIG-Log</span>
+        </button>
       </nav>
 
       <div class="nav-section-title">SISTEMA & GOVERNANÇA</div>
       <nav class="nav-menu">
-        <button type="button" class="nav-item" onclick="window.open('http://localhost:5005/health', '_blank')">
+        <button type="button" class="nav-item" onclick="window.open(`${API.baseUrl}/health`, '_blank')">
           <span class="nav-icon">🔗</span>
           <span class="nav-text">Endpoint API (/health)</span>
         </button>
@@ -350,6 +356,73 @@
             </form>
           </div>
         </div>
+
+        <!-- Preparação rápida de recursos para PostgreSQL limpo (Veículo, Disponibilidade, Escala) -->
+        <div class="content-card mt-6">
+          <div class="content-card-header">
+            <div>
+              <h3>Preparação Rápida de Recursos (UC02, UC03, UC05)</h3>
+              <p>Cadastre disponibilidade, veículo e escala diretamente na base antes de emitir a alocação.</p>
+            </div>
+            <span class="tag-audit">Fluxo Completo Ponta a Ponta</span>
+          </div>
+          <div class="content-card-body">
+            <div class="prep-grid">
+              <form id="formQuickAvailability" class="prep-card">
+                <h4>1. Disponibilidade do Motorista</h4>
+                <div class="form-group">
+                  <label for="availDriverId">ID do Motorista</label>
+                  <input type="number" id="availDriverId" value="1" required>
+                </div>
+                <div class="form-group">
+                  <label for="availStart">Início Livre</label>
+                  <input type="datetime-local" id="availStart" required>
+                </div>
+                <div class="form-group">
+                  <label for="availEnd">Fim Livre</label>
+                  <input type="datetime-local" id="availEnd" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm btn-block">Registrar Disponibilidade</button>
+              </form>
+
+              <form id="formQuickVehicle" class="prep-card">
+                <h4>2. Cadastrar Veículo</h4>
+                <div class="form-group">
+                  <label for="vehPlaca">Placa</label>
+                  <input type="text" id="vehPlaca" placeholder="ABC1D23" value="ABC1D23" required>
+                </div>
+                <div class="form-group">
+                  <label for="vehCnh">CNH Exigida</label>
+                  <select id="vehCnh" required>
+                    <option value="E">Categoria E</option>
+                    <option value="D">Categoria D</option>
+                    <option value="C" selected>Categoria C</option>
+                    <option value="B">Categoria B</option>
+                    <option value="A">Categoria A</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="vehModelo">Modelo</label>
+                  <input type="text" id="vehModelo" placeholder="Volvo FH 540" value="Volvo FH 540">
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm btn-block">Salvar Veículo</button>
+              </form>
+
+              <form id="formQuickSchedule" class="prep-card">
+                <h4>3. Planejar Escala (Turnos Seed: 1=Manhã, 2=Tarde, 3=Noite)</h4>
+                <div class="form-group">
+                  <label for="schedDate">Data da Escala</label>
+                  <input type="date" id="schedDate" required>
+                </div>
+                <div class="form-group">
+                  <label for="schedTurnoId">ID do Turno</label>
+                  <input type="number" id="schedTurnoId" value="1" min="1" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm btn-block">Criar Escala</button>
+              </form>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- PAINEL 4: AUDITORIA DE CONFLITOS -->
@@ -382,6 +455,39 @@
                 <p>Todas as escalas registradas cumprem os requisitos de descanso mínimo e certificação.</p>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAINEL 5: ECOSSISTEMA SIG-LOG (INTEGRAÇÕES ENTRE SQUADS) -->
+      <section id="view-integrations" class="view-panel">
+        <div class="section-title-wrap flex-between">
+          <div>
+            <h2>Ecossistema SIG-Log &bull; Integração entre Squads</h2>
+            <p>Conexão REST e mensageria RabbitMQ (<code>siglog.events</code>) com WMS (Squad 01), Track IoT (Squad 03) e Customer (Squad 06).</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="btnRefreshIntegrations">
+            <span>🔄 Testar Conexão com Squads</span>
+          </button>
+        </div>
+
+        <div class="kpi-grid" id="squadsStatusGrid">
+          <div class="kpi-card">
+            <div class="kpi-top"><span class="kpi-title">Carregando...</span></div>
+            <div class="kpi-number">--</div>
+          </div>
+        </div>
+
+        <div class="content-card mt-6">
+          <div class="content-card-header">
+            <div>
+              <h3>Feed Operacional Integrado (Sinistros, Alertas IoT, Pedidos e Eventos RabbitMQ)</h3>
+              <p>Ocorrências externas que impactam escalas, motoristas e viagens em trânsito.</p>
+            </div>
+            <span class="tag-audit">ACL Corporativa Ativa</span>
+          </div>
+          <div class="content-card-body" id="integrationsFeedBody">
+            <p class="text-muted">Clique em "Testar Conexão com Squads" para consultar as APIs e eventos.</p>
           </div>
         </div>
       </section>

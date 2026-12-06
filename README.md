@@ -101,51 +101,64 @@ cp .env.example .env
 
 ## 5. Modos de Execução da Aplicação
 
-### MODO A: Execução em Memória (Rápida / Demonstração sem Docker)
-Ideal para avaliação rápida das regras de negócio, interface web e contrato da API:
+### MODO A: Automático no Windows via `.bat` (Entrega em ZIP / Qualquer Máquina)
+Dê um duplo clique em **`INICIAR_E_VALIDAR.bat`** na raiz do projeto (ou execute pelo terminal):
+* Verifica e, se necessário, instala o **Docker Desktop** (via `winget`), inicia o motor automaticamente, auxilia na configuração/escolha entre **PostgreSQL 18 Local** ou **Supabase (Nuvem)** caso já tenha tudo instalado, valida Compose/endpoints/119 testes no container, abre `http://localhost:5005` e oferece instalar/abrir túnel público (`cloudflared`).
+* Para gerar o pacote `.zip` limpo de entrega: `powershell -ExecutionPolicy Bypass -File scripts/gerar_zip.ps1` (gera em `dist/SIGLog_People_Squad05_Entrega.zip`).
+
+### MODO B: Tudo em Containers Docker (Manual — API + Frontend + PostgreSQL + RabbitMQ)
+Com um único comando na raiz do repositório, o Docker Compose sobe o banco PostgreSQL 18, aplica automaticamente as migrations `000`–`003` e seeds (`db-init`), inicia a API + Frontend na porta `5005` (`siglog-people-api`), o worker `outbox-relay` conectado ao RabbitMQ e toda a stack de monitoramento:
 
 ```powershell
-# A partir da pasta do backend consolidado:
+# Na raiz do repositório (sobe Postgres, Migrations/Seeds, RabbitMQ, Outbox Relay e API+Front):
+Copy-Item .env.example .env   # (opcional: já há defaults configurados)
+docker compose up --build -d
+
+# Opcional: subir também Prometheus, Grafana, Jaeger e OTel Collector:
+docker compose --profile monitoring up -d
+```
+
+### MODO C: Banco Compartilhado na Nuvem (Supabase) + Túnel Público (Cloudflare)
+Para que qualquer máquina compartilhe os mesmos dados na nuvem:
+1. Configure `DATABASE_URL` no `.env` com a string do *Session Pooler* do Supabase (`?sslmode=require`).
+2. Rode `docker compose -f docker-compose.supabase.yml up --build -d` (ou execute `INICIAR_E_VALIDAR.bat`).
+3. Para gerar URL pública HTTPS temporária: `cloudflared tunnel --url http://localhost:5005` (detalhes em [`docs/infra/SUPABASE.md`](docs/infra/SUPABASE.md)).
+
+* Interface Web + API REST: **`http://localhost:5005`**
+* Saúde da API: **`http://localhost:5005/health`**
+* Métricas Prometheus: **`http://localhost:5005/metrics`**
+* Verificar containers ativos: `docker compose ps`
+
+---
+
+### MODO D: Execução Local em Memória (Rápida / Sem Docker)
+Ideal para testes unitários ou validação rápida sem subir containers:
+
+```powershell
 cd siglog-people-backend_BD
 python -m src.api.app
 ```
 
-* O servidor Flask iniciará em: **`http://localhost:5005`**
-* Teste de saúde da API: **`http://localhost:5005/health`**
+* O servidor Flask iniciará em **`http://localhost:5005`** com `PERSISTENCE=memory`.
 
 ---
 
-### MODO B: Execução Completa com Persistência em Banco PostgreSQL + Docker
+### MODO E: Backend Local apontando para PostgreSQL em Docker
+Caso deseje rodar o Python fora do container contra o PostgreSQL do Docker:
 
-#### 1. Inicializar os Containers de Infraestrutura:
 ```powershell
-docker compose up -d
-```
-Verifique se os containers estão operacionais com `docker compose ps`.
-
-#### 2. Executar as Migrations do Banco de Dados:
-Aplica o versionamento estrutural das tabelas (000 a 003):
-```powershell
+docker compose up -d postgres rabbitmq
 python siglog-people-backend_BD/database/scripts/executar_migrations.py
-```
-
-#### 3. Executar os Seeds Iniciais:
-Popula cargos obrigatórios (`Motorista`, `Operador`), certificações (`CNH`, `MOPP`) e turnos operacionais:
-```powershell
 python siglog-people-backend_BD/database/scripts/executar_seeds.py
-```
 
-#### 4. Iniciar o Backend Flask apontando para o PostgreSQL:
-* **No Windows (PowerShell):**
-  ```powershell
-  cd siglog-people-backend_BD
-  $env:PERSISTENCE="postgres"; python -m src.api.app
-  ```
-* **No Linux / macOS:**
-  ```bash
-  cd siglog-people-backend_BD
-  PERSISTENCE=postgres python3 -m src.api.app
-  ```
+# No Windows (PowerShell):
+cd siglog-people-backend_BD
+$env:PERSISTENCE="postgres"; $env:POSTGRES_PASSWORD="siglog123"; python -m src.api.app
+
+# No Linux / macOS:
+cd siglog-people-backend_BD
+PERSISTENCE=postgres POSTGRES_PASSWORD=siglog123 python3 -m src.api.app
+```
 
 ---
 
@@ -210,6 +223,16 @@ Todos os endpoints operam com requisições e respostas no padrão JSON e tratam
 | `POST` | `/journeys/validate` | `UC06` | Validação de limite diário de horas contínuas de condução |
 | `POST` | `/journeys/start` | Apoio | Abertura de jornada de trabalho em tempo real |
 | `POST` | `/journeys/{id}/finish` | Apoio | Encerramento de jornada e cômputo de horas trabalhadas |
+| `GET` | `/integrations/status` | Integração | Status de conexão REST/RabbitMQ com `siglog-wms`, `siglog-track` e `siglog-customer` |
+| `GET` | `/integrations/feed` | Integração | Feed operacional de sinistros/alertas IoT (`Track`), pedidos (`Customer`) e eventos RabbitMQ |
+| `GET` | `/metrics` | Telemetria | Métricas HTTP e de domínio no formato Prometheus |
+
+### Conexão com as APIs dos Outros Squads (`ads_universo_siglog`)
+Defina no `.env` ou no `docker-compose.yml`:
+* `TRACK_BASE_URL` (padrão container: `http://host.docker.internal:8003`, local: `http://localhost:8003`) + `TRACK_API_KEY=dev-people`
+* `WMS_BASE_URL` (padrão container: `http://host.docker.internal:8001`, local: `http://localhost:8001`)
+* `CUSTOMER_BASE_URL` (padrão container: `http://host.docker.internal:8006`, local: `http://localhost:8006`) + `CUSTOMER_API_KEY=<chave>`
+* **Mensageria RabbitMQ (`siglog.events`):** publica com envelope corporativo de 6 chaves e routing key `people.motorista_escalado` (consumida pelo `siglog-track`), e consome eventos na fila `people.eventos` (DLQ `people.eventos.dlq`).
 
 ---
 

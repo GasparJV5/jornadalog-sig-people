@@ -30,3 +30,6 @@ Thumbs.db
 /database/BD_RH_Jornada.sql
 
 .backup_merge/
+dist/
+*.zip
+.coverage

@@ -37,6 +37,8 @@ tags:
     description: UC08 e validação pelo motor de regras
   - name: Jornada e descanso
     description: UC06 e UC07
+  - name: Integrações
+    description: Conectividade REST e RabbitMQ com os Squads da plataforma SIG-Log
 
 paths:
   /health:
@@ -462,6 +464,48 @@ paths:
         "400": {$ref: "#/components/responses/Validacao"}
         "404": {$ref: "#/components/responses/NaoEncontrado"}
         "422": {$ref: "#/components/responses/RegraDeNegocio"}
+
+  /integrations/status:
+    get:
+      tags: [Integrações]
+      summary: Status de conexão com os outros Squads e RabbitMQ
+      operationId: integrationsStatus
+      responses:
+        "200":
+          description: Estado atual das integrações entre squads
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rabbitmq, consumidor_ativo, squads_online, squads_total, squads]
+                properties:
+                  rabbitmq: {type: string}
+                  consumidor_ativo: {type: boolean}
+                  squads_online: {type: integer}
+                  squads_total: {type: integer}
+                  squads:
+                    type: array
+                    items: {type: object}
+
+  /integrations/feed:
+    get:
+      tags: [Integrações]
+      summary: Feed operacional consolidado (Track, Customer e eventos RabbitMQ)
+      operationId: integrationsFeed
+      responses:
+        "200":
+          description: Incidentes, alertas IoT, pedidos e eventos consumidos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fontes, sinistros_track, alertas_track, pedidos_customer, eventos_rabbitmq]
+                properties:
+                  fontes: {type: object}
+                  sinistros_track: {type: array, items: {type: object}}
+                  alertas_track: {type: array, items: {type: object}}
+                  pedidos_customer: {type: array, items: {type: object}}
+                  eventos_rabbitmq: {type: array, items: {type: object}}
 
 components:
   parameters:
