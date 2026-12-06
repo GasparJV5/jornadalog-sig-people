@@ -72,7 +72,7 @@ echo [OK] Configuracao do %COMPOSE_FILE% valida.
 REM 6. Build e subida dos containers
 echo.
 echo [ETAPA 1/4] Construindo imagem e subindo containers...
-docker compose -f "%COMPOSE_FILE%" up --build -d
+docker compose -f "%COMPOSE_FILE%" up --build -d --remove-orphans
 if errorlevel 1 (
     echo [ERRO] Falha ao subir os containers Docker.
     pause
@@ -123,7 +123,7 @@ if errorlevel 1 (
 REM 9. Executa testes automatizados dentro do container
 echo.
 echo [ETAPA 4/4] Executando suite de testes automatizados dentro do container...
-docker exec siglog_people_api python -m unittest discover -s tests -t .
+docker exec -e PERSISTENCE=memory -e RABBITMQ_URL=memory:// -e CONSUMIR_EVENTOS=false siglog_people_api python -m unittest discover -s tests -t .
 if errorlevel 1 (
     echo [AVISO] Algum teste apresentou falha. Verifique o log acima.
     pause
