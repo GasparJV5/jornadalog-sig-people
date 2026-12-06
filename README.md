@@ -102,8 +102,8 @@ cp .env.example .env
 ## 5. Modos de Execução da Aplicação
 
 ### MODO A: Automático no Windows via `.bat` (Entrega em ZIP / Qualquer Máquina)
-Basta abrir o **Docker Desktop** e dar um duplo clique em **`INICIAR_E_VALIDAR.bat`** na raiz do projeto (ou executar pelo terminal):
-* Cria `.env` se não existir, detecta automaticamente banco local Docker ou Supabase (`DATABASE_URL`), sobe os containers, aplica migrations `000`–`003` + seeds (`001` iniciais + `002` demonstração), valida `/health`, `/drivers`, `/metrics` e os testes dentro do container, abre `http://localhost:5005` e oferece opção de abrir túnel público (`cloudflared`).
+Dê um duplo clique em **`INICIAR_E_VALIDAR.bat`** na raiz do projeto (ou execute pelo terminal):
+* Verifica e, se necessário, instala o **Docker Desktop** (via `winget`), inicia o motor automaticamente, auxilia na configuração/escolha entre **PostgreSQL 18 Local** ou **Supabase (Nuvem)** caso já tenha tudo instalado, valida Compose/endpoints/119 testes no container, abre `http://localhost:5005` e oferece instalar/abrir túnel público (`cloudflared`).
 * Para gerar o pacote `.zip` limpo de entrega: `powershell -ExecutionPolicy Bypass -File scripts/gerar_zip.ps1` (gera em `dist/SIGLog_People_Squad05_Entrega.zip`).
 
 ### MODO B: Tudo em Containers Docker (Manual — API + Frontend + PostgreSQL + RabbitMQ)

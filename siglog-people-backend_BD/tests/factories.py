@@ -12,8 +12,8 @@ def dt(dia: int, hora: int, mes: int = 3) -> datetime:
 
 
 def novo_container():
-    # Persistência SEMPRE em memória nos testes, mesmo que o .env aponte para o banco.
-    return build_container(Settings(persistence="memory"))
+    # Persistência e mensageria SEMPRE em memória nos testes, mesmo que .env aponte para Postgres/RabbitMQ.
+    return build_container(Settings(persistence="memory", rabbitmq_url="memory://", consumir_eventos=False))
 
 
 def escala_para(c, dia: int, ini_h: int, fim_h: int, mes: int = 3):
