@@ -101,7 +101,12 @@ cp .env.example .env
 
 ## 5. Modos de Execução da Aplicação
 
-### MODO A: Tudo em Containers Docker (Recomendado — API + Frontend + PostgreSQL + RabbitMQ + Observabilidade)
+### MODO A: Automático no Windows via `.bat` (Entrega em ZIP / Qualquer Máquina)
+Basta abrir o **Docker Desktop** e dar um duplo clique em **`INICIAR_E_VALIDAR.bat`** na raiz do projeto (ou executar pelo terminal):
+* Cria `.env` se não existir, detecta automaticamente banco local Docker ou Supabase (`DATABASE_URL`), sobe os containers, aplica migrations `000`–`003` + seeds (`001` iniciais + `002` demonstração), valida `/health`, `/drivers`, `/metrics` e os testes dentro do container, abre `http://localhost:5005` e oferece opção de abrir túnel público (`cloudflared`).
+* Para gerar o pacote `.zip` limpo de entrega: `powershell -ExecutionPolicy Bypass -File scripts/gerar_zip.ps1` (gera em `dist/SIGLog_People_Squad05_Entrega.zip`).
+
+### MODO B: Tudo em Containers Docker (Manual — API + Frontend + PostgreSQL + RabbitMQ)
 Com um único comando na raiz do repositório, o Docker Compose sobe o banco PostgreSQL 18, aplica automaticamente as migrations `000`–`003` e seeds (`db-init`), inicia a API + Frontend na porta `5005` (`siglog-people-api`), o worker `outbox-relay` conectado ao RabbitMQ e toda a stack de monitoramento:
 
 ```powershell
@@ -113,6 +118,12 @@ docker compose up --build -d
 docker compose --profile monitoring up -d
 ```
 
+### MODO C: Banco Compartilhado na Nuvem (Supabase) + Túnel Público (Cloudflare)
+Para que qualquer máquina compartilhe os mesmos dados na nuvem:
+1. Configure `DATABASE_URL` no `.env` com a string do *Session Pooler* do Supabase (`?sslmode=require`).
+2. Rode `docker compose -f docker-compose.supabase.yml up --build -d` (ou execute `INICIAR_E_VALIDAR.bat`).
+3. Para gerar URL pública HTTPS temporária: `cloudflared tunnel --url http://localhost:5005` (detalhes em [`docs/infra/SUPABASE.md`](docs/infra/SUPABASE.md)).
+
 * Interface Web + API REST: **`http://localhost:5005`**
 * Saúde da API: **`http://localhost:5005/health`**
 * Métricas Prometheus: **`http://localhost:5005/metrics`**
@@ -120,7 +131,7 @@ docker compose --profile monitoring up -d
 
 ---
 
-### MODO B: Execução Local em Memória (Rápida / Sem Docker)
+### MODO D: Execução Local em Memória (Rápida / Sem Docker)
 Ideal para testes unitários ou validação rápida sem subir containers:
 
 ```powershell
@@ -132,7 +143,7 @@ python -m src.api.app
 
 ---
 
-### MODO C: Backend Local apontando para PostgreSQL em Docker
+### MODO E: Backend Local apontando para PostgreSQL em Docker
 Caso deseje rodar o Python fora do container contra o PostgreSQL do Docker:
 
 ```powershell

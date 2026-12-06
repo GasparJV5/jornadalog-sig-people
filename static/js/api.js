@@ -6,8 +6,10 @@
 
 const getApiBaseUrl = () => {
   if (typeof window !== 'undefined' && window.location && window.location.origin) {
-    if (window.location.origin.includes('5005')) {
-      return window.location.origin;
+    const { protocol, origin, port } = window.location;
+    // Funciona em localhost:5005, Cloudflare Tunnel (trycloudflare.com), ngrok ou nuvem
+    if ((protocol === 'http:' || protocol === 'https:') && !['3000', '5173', '5500', '8080'].includes(port)) {
+      return origin;
     }
   }
   return 'http://localhost:5005';
